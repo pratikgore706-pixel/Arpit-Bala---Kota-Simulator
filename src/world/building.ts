@@ -93,7 +93,7 @@ export function building(b: Bld, far: Bufs, near: Bufs, lamps: Lamp[]) {
     near.flat.tube(P(L - 0.14, 0, 0.09), P(L - 0.14, H, 0.09), 0.05, hex('#7d7a70'), 5);
     // big name board or hoarding
     if (first && (host || coach || b.kind === 'hospital' || b.kind === 'temple')) {
-      const pool = signsOf(b.kind), s = pool[Math.floor(R() * pool.length)], c = s % SIGN_COLS, rr = Math.floor(s / SIGN_COLS), uv = [c / SIGN_COLS, 1 - (rr + 1) / SIGN_ROWS, (c + 1) / SIGN_COLS, 1 - rr / SIGN_ROWS], sw = Math.min(L * 0.92, coach ? 12 : 7), y = coach ? H - 0.2 : Math.min(H - 0.3, G + 0.15), zz = style === 'gallery' ? ledge + 0.08 : 0.4;
+      const pool = signsOf(b.kind), s = pool[Math.floor(R() * pool.length)], c = s % SIGN_COLS, rr = Math.floor(s / SIGN_COLS), uv = [c / SIGN_COLS, 1 - (rr + 1) / SIGN_ROWS, (c + 1) / SIGN_COLS, 1 - rr / SIGN_ROWS], sw = Math.min(L * 0.92, coach ? 12 : 7), y = coach ? H - 0.2 : Math.min(H - 0.3, G + 0.15), zz = coach ? 0.4 : 1.32;
       far.sign.quad(P(L / 2 - sw / 2, y, zz), P(L / 2 + sw / 2, y, zz), P(L / 2 + sw / 2, y + sw / 4, zz), P(L / 2 - sw / 2, y + sw / 4, zz), uv); far.flat.box(o, r, f, L / 2 - sw / 2, L / 2 + sw / 2, y, y + sw / 4, zz - 0.16, zz - 0.01, DARK, 1, 2 | 4 | 8 | 16 | 32); b.doors.forEach((d) => { if (d.kind === b.kind && d.sign < 0) d.sign = s; });
       const p = P(L / 2, 0, 1.4); lamps.push({ x: p[0], y: 4.5, z: p[2], color: new THREE.Color(0.9, 0.95, 1), power: 0.5, radius: 8, dir: [f[0], f[1]], w: 1 });
     }

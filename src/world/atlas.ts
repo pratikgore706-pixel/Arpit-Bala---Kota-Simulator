@@ -40,7 +40,7 @@ export function signAtlas() {
     g.restore();
     // wear
     g.globalAlpha = .10; for (let k = 0; k < 26; k++) { g.fillStyle = pick(['#000', '#6b4a2a', '#fff']); g.fillRect(x + rnd() * W, y + rnd() * H, rnd() * 90, 1 + rnd() * 3); } g.globalAlpha = 1;
-    if (signLit(i)) f.drawImage(c, x, y, W, H, x / 2, y / 2, W / 2, H / 2);
+    f.globalAlpha = st === 2 ? 1 : st === 1 ? 0.28 : ink === '#fff' ? 0.62 : 0.45; if (signLit(i)) f.drawImage(c, x, y, W, H, x / 2, y / 2, W / 2, H / 2);
   });
   return { map: tex(c), emissive: tex(e) };
 }

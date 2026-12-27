@@ -28,6 +28,7 @@ export class Engine {
     if (best !== this.spotLamp) { if (this.spotLamp) { this.spotLamp.w = Math.min(1, this.spotLamp.w + dt * 3); if (this.spotLamp.w >= 1 || !this.city.lamps.includes(this.spotLamp)) this.spotLamp = null; } if (!this.spotLamp && best) { this.spotLamp = best; } } else if (best) best.w = Math.max(0.12, best.w - dt * 3);
     if (this.spotLamp) { const l = this.spotLamp; this.spot.position.set(l.x, l.y - 0.15, l.z); this.spot.target.position.set(l.x, 0, l.z + 0.01); this.spot.color.copy(l.color); this.spot.intensity = 210 * (1 - l.w) * this.sky.night; } else this.spot.intensity = 0; this.spot.castShadow = this.quality !== 'low';
     this.grid.render(r, this.extra.length ? [...this.extra, ...this.city.lamps] : this.city.lamps, focus.x, focus.z, this.sky.night, this.time);
+    this.cam.updateMatrixWorld(); this.city.cull(this.cam, focus.x, focus.z);
     const mirror = this.refl && G.wet.value > 0.1; G.reflOn.value = 0; const sc = r.shadowMap; sc.autoUpdate = true;
     if (mirror) this.mirror(); G.reflOn.value = mirror ? 1 : 0; r.setRenderTarget(this.post.scene); r.clear(); r.render(this.scene, this.cam); this.post.render(this.cam, this.time);
   }

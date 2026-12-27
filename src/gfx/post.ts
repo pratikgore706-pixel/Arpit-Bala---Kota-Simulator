@@ -35,7 +35,7 @@ export class Post {
       col=agx(col); float L=dot(col,vec3(.2126,.7152,.0722)); vec3 sh=vec3(.985,1.0,1.035), hi=vec3(1.035,1.0,.955); col*=mix(sh,hi,smoothstep(.1,.75,L)*(.5+warm)); col=pow(max(col,0.),vec3(1.13)); L=dot(col,vec3(.2126,.7152,.0722)); col=L+(col-L)*(sat+sutta*.25);
       col=agxE(col); col=mix(col,vec3(dot(col,vec3(.33)))*vec3(1.25,.35,.3),hurt*.6*smoothstep(.05,.4,r2)); 
       col+=(h(gl_FragCoord.xy+fract(time)*91.7)-.5)*grain; col*=1.-fade; gl_FragColor=vec4(clamp(col,0.,1.),1.); }`,
-    { t: null, bl: null, ao: null, res: new THREE.Vector2(), time: 0, exposure: 1.5, bloom: 0.75, aoOn: 1, sat: 1.22, vig: 0.5, sutta: 0, hurt: 0, fade: 0, grain: 0.028, ca: 0.012, warm: 0.5 });
+    { t: null, bl: null, ao: null, res: new THREE.Vector2(), time: 0, exposure: 1.5, bloom: 0.75, aoOn: 1, sat: 1.12, vig: 0.5, sutta: 0, hurt: 0, fade: 0, grain: 0.028, ca: 0.004, warm: 0.5 });
   constructor(private r: THREE.WebGLRenderer) { this.qs.add(this.quad); this.quad.frustumCulled = false; }
   resize(w: number, h: number, samples: number, ao: boolean) {
     for (const t of [this.scene, this.ao, this.ao2, ...this.mips]) t?.dispose();
