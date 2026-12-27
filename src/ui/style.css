@@ -49,3 +49,6 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;pointe
 .tapz{position:absolute;inset:0;background:transparent}.copier{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}.copier button{height:92px;font:700 26px/1 var(--cond);color:#fff;opacity:.62;border:3px solid var(--ink)}.copier button.lit{opacity:1;outline:5px solid var(--hal);transform:translateY(3px)}
 #fade h2{font:400 clamp(34px,6vw,64px)/1.05 var(--sign);color:var(--hal);text-align:center;padding:0 20px}#fade p{font:700 20px/1.35 var(--hand);text-align:center;padding:10px 24px;max-width:34em;margin:auto}
 #freeze{position:absolute;inset:0;display:grid;align-content:center;justify-items:start;padding:0 7vw;pointer-events:auto;background:linear-gradient(90deg,#000b,#0000 75%)}#freeze h2{font:400 clamp(38px,6.6vw,84px)/1 var(--sign);color:var(--hal);text-shadow:3px 3px 0 #5a0f0c;margin-bottom:12px}#freeze p{font:700 clamp(18px,2.2vw,26px)/1.35 var(--hand);max-width:26em}
+#hud{transition:opacity .3s}#hud.cine{opacity:0!important}
+.lane{left:auto;right:7vw;transform:none}@media (max-width:760px){.lane{left:50%;right:auto;transform:translateX(-50%)}.lane .k{background:#0b0a1270;height:44vh}}
+.lane.mid{left:50%;right:auto;transform:translateX(-50%)}
