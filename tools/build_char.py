@@ -4,14 +4,14 @@ import argparse
 ap=argparse.ArgumentParser();ap.add_argument('who');ap.add_argument('--out',default='/tmp/w');ap.add_argument('--tex',type=int,default=1024);A=ap.parse_args()
 F='forehead/';H='head/';N='nose/';C='chin/';M_='mouth/'
 CH={
- 'arpit':dict(macro=dict(weight=.28,muscle=.05,race=(.55,.15,.3),height=.15),mods={H+'head-round':.3,H+'head-fat-incr':.25,F+'forehead-scale-vert-incr':.7,F+'forehead-nubian-incr':.15,N+'nose-scale-horiz-incr':.25,N+'nose-volume-incr':.2,M_+'mouth-lowerlip-volume-incr':.25,C+'chin-width-incr':.25,'*cheek/@cheek-volume-incr':.25},head=1.07,skin=(.60,.40,.285),hair='crop',beard=.55,beard_style='goatee',tee=(.055,.36,.16),print='AILAAN',pants=(.10,.13,.20),shoe=(.85,.85,.82),glasses=1),
- 'pappu':dict(macro=dict(age='old',weight=.75,muscle=-.3,race=(.4,.15,.45),height=-.35),mods={H+'head-round':.4,N+'nose-volume-incr':.5,'*cheek/@cheek-volume-incr':.4,'stomach/stomach-tone-decr':.6},mix=.45,head=1.04,skin=(.42,.265,.18),hair='thin',beard=1,beard_style='mustache',tee=(.62,.58,.47),print='',pants=(.23,.19,.15),shoe=(.20,.12,.07),scarf=1),
- 'ira':dict(macro=dict(sex='female',weight=-.1,race=(.6,.25,.15)),mods={H+'head-oval':.4,M_+'mouth-lowerlip-volume-incr':.2},head=1.05,skin=(.62,.42,.30),hair='bob',beard=0,beard_style='',tee=(.42,.07,.12),print='XEROX',pants=(.07,.07,.09),shoe=(.7,.7,.7)),
- 'golu':dict(macro=dict(weight=.95,muscle=-.2,race=(.55,.15,.3),height=.05),mods={H+'head-round':.7,'*cheek/@cheek-volume-incr':.8,H+'head-fat-incr':.6},head=1.06,skin=(.56,.37,.26),hair='mop',beard=.15,beard_style='stubble',tee=(.055,.36,.16),print='AILAAN',pants=(.25,.24,.22),shoe=(.15,.2,.45)),
- 'warden':dict(macro=dict(age='old',weight=.2,muscle=.2,race=(.5,.15,.35),height=.4),mods={H+'head-rectangular':.5,N+'nose-hump-incr':.6,C+'chin-prominent-incr':.5},mix=.55,head=1.03,skin=(.47,.31,.215),hair='thin',beard=1,beard_style='bigmustache',tee=(.47,.42,.30),print='',pants=(.20,.17,.12),shoe=(.08,.06,.05)),
- 'stud1':dict(macro=dict(weight=-.35,race=(.5,.2,.3),height=.1),mods={H+'head-oval':.5},head=1.04,skin=(.50,.33,.23),hair='mop',beard=.1,beard_style='stubble',tee=(.055,.36,.16),print='AILAAN',pants=(.12,.14,.2),shoe=(.6,.6,.6)),
- 'stud2':dict(macro=dict(weight=.1,race=(.6,.2,.2),height=-.1),mods={H+'head-square':.4},head=1.04,skin=(.58,.40,.29),hair='crop',beard=.5,beard_style='full',tee=(.58,.33,.07),print='RIZZ',pants=(.2,.2,.2),shoe=(.2,.2,.2)),
- 'girl1':dict(macro=dict(sex='female',weight=.05,race=(.5,.3,.2),height=-.1),mods={H+'head-round':.3},head=1.04,skin=(.57,.39,.28),hair='bob',beard=0,beard_style='',tee=(.055,.36,.16),print='AILAAN',pants=(.11,.14,.24),shoe=(.75,.75,.75)),
+ 'arpit':dict(macro=dict(weight=.28,muscle=.05,race=(.55,.15,.3),height=.15),mods={H+'head-round':.3,H+'head-fat-incr':.25,F+'forehead-scale-vert-incr':.3,F+'forehead-nubian-incr':.15,N+'nose-scale-horiz-incr':.25,N+'nose-volume-incr':.2,M_+'mouth-lowerlip-volume-incr':.25,C+'chin-width-incr':.25,'*cheek/@cheek-volume-incr':.25},head=1.15,skin=(.60,.40,.285),hair='crop',beard=.50,beard_style='goatee',tee=(.055,.36,.16),print='AILAAN',pants=(.10,.13,.20),shoe=(.85,.85,.82),glasses=1),
+ 'pappu':dict(macro=dict(age='old',weight=.75,muscle=-.3,race=(.4,.15,.45),height=-.35),mods={H+'head-round':.4,N+'nose-volume-incr':.5,'*cheek/@cheek-volume-incr':.4,'stomach/stomach-tone-decr':.6},mix=.45,head=1.10,skin=(.42,.265,.18),hair='thin',beard=1,beard_style='mustache',tee=(.62,.58,.47),print='',pants=(.23,.19,.15),shoe=(.20,.12,.07),scarf=1),
+ 'ira':dict(macro=dict(sex='female',weight=-.1,race=(.6,.25,.15)),mods={H+'head-oval':.4,M_+'mouth-lowerlip-volume-incr':.2},head=1.12,skin=(.62,.42,.30),hair='bob',beard=0,beard_style='',tee=(.42,.07,.12),print='XEROX',pants=(.07,.07,.09),shoe=(.7,.7,.7)),
+ 'golu':dict(macro=dict(weight=.95,muscle=-.2,race=(.55,.15,.3),height=.05),mods={H+'head-round':.7,'*cheek/@cheek-volume-incr':.8,H+'head-fat-incr':.6},head=1.13,skin=(.56,.37,.26),hair='mop',beard=.15,beard_style='stubble',tee=(.055,.36,.16),print='AILAAN',pants=(.25,.24,.22),shoe=(.15,.2,.45)),
+ 'warden':dict(macro=dict(age='old',weight=.2,muscle=.2,race=(.5,.15,.35),height=.4),mods={H+'head-rectangular':.5,N+'nose-hump-incr':.6,C+'chin-prominent-incr':.5},mix=.55,head=1.09,skin=(.47,.31,.215),hair='thin',beard=1,beard_style='bigmustache',tee=(.47,.42,.30),print='',pants=(.20,.17,.12),shoe=(.08,.06,.05)),
+ 'stud1':dict(macro=dict(weight=-.35,race=(.5,.2,.3),height=.1),mods={H+'head-oval':.5},head=1.10,skin=(.50,.33,.23),hair='mop',beard=.1,beard_style='stubble',tee=(.055,.36,.16),print='AILAAN',pants=(.12,.14,.2),shoe=(.6,.6,.6)),
+ 'stud2':dict(macro=dict(weight=.1,race=(.6,.2,.2),height=-.1),mods={H+'head-square':.4},head=1.10,skin=(.58,.40,.29),hair='crop',beard=.5,beard_style='full',tee=(.58,.33,.07),print='RIZZ',pants=(.2,.2,.2),shoe=(.2,.2,.2)),
+ 'girl1':dict(macro=dict(sex='female',weight=.05,race=(.5,.3,.2),height=-.1),mods={H+'head-round':.3},head=1.10,skin=(.57,.39,.28),hair='bob',beard=0,beard_style='',tee=(.055,.36,.16),print='AILAAN',pants=(.11,.14,.24),shoe=(.75,.75,.75)),
 }
 c=CH[A.who];sex=c['macro'].get('sex','male');rnd=np.random.RandomState(abs(hash(A.who))%999 if False else sum(map(ord,A.who)))
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -20,7 +20,9 @@ m=macro(**c['macro'])
 if 'mix' in c:   # blend young/old
     y=dict(c['macro']);y['age']='young';my=macro(**y);x=c['mix'];m={**{k:v*x for k,v in m.items()}};[m.__setitem__(k,m.get(k,0)+v*(1-x)) for k,v in my.items()]
 V=shape(V0,{**m,**c['mods']})
-sk,W,PAR=rig();J=joints(sk,V)
+sk,W,PAR=rig()
+TH={'arpit':17.5,'pappu':16.7,'ira':16.4,'golu':17.2,'warden':17.7,'stud1':17.4,'stud2':17.0,'girl1':15.9}[A.who]
+V*=TH/(V[:13380,1].max()-V[:13380,1].min());J=joints(sk,V)
 # caricature head scale about the neck
 hw=np.clip(sum(W[b] for b in('head','jaw','eye.L','eye.R')),0,1);piv=J['head'][0];s=c['head'];V=V+(V-piv)*(s-1)*hw[:,None]
 J=joints(sk,V)
@@ -44,13 +46,13 @@ ear=region(['ears/l-ear-scale-incr','ears/r-ear-scale-incr'],.1) if os.path.exis
 lv=V[lips>.45];mouth=lv.mean(0);print('mouth',mouth,'eyes',ey,'chin',chin,'top',top)
 hh=top-ey[1]
 # hair mask: 1 inside the scalp
-def scalp(P):
+def scalp(P,soft=False):
     x,y,z=P[...,0]-ey[0],P[...,1]-ey[1],P[...,2]-ey[2]
     zn=-z/ (hh)          # 0 at eye plane, grows to the back
     line=np.where(zn<.55,.70-.10*np.abs(x)/hh*1.6,0)                 # forehead line
-    line=np.interp(zn,[-.6,.15,.5,.8,1.0,1.25,1.8,3],[.80,.74,.42,.05,.12,.05,-.62,-.75])
+    line=np.interp(zn,[-.6,.15,.5,.8,1.0,1.25,1.8,3],([.67,.63,.20,-.22,-.18,-.32,-.70,-.80] if sex=='male' else [.72,.66,.15,-.35,-.40,-.50,-.75,-.85]))
     line=line+.06*np.cos(np.abs(x)/hh*7)*(zn<.4)
-    return sm(-.05,.05,y/hh-line)
+    return sm(-.05,.05,y/hh-line) if not soft else sm(-.14,.10+.22*sm(.3,.7,zn)*sm(.9,.5,y/hh),y/hh-line)
 hs=scalp(V)*(ear<.02)*hw
 def beardmask(P):
     x,y,z=np.abs(P[...,0]-mouth[0]),P[...,1]-mouth[1],P[...,2]-mouth[2];st=c['beard_style'];r=np.zeros(P.shape[:-1])
@@ -59,7 +61,8 @@ def beardmask(P):
     link=sm(.12,.04,np.abs(x-.40))*sm(.15,.05,y)*sm(-.75,-.5,y)*sm(-.7,-.4,z)
     side=sm(.45,.62,x)*sm(-1.3,-.9,z*0+y)*sm(.35,-.25,y-.9*sm(-.5,-1.3,z))*sm(-1.55,-1.3,z)*sm(-1.15,-.8,y)
     if st in('mustache','bigmustache'):r=must*(1.0)
-    elif st=='goatee':r=np.clip(must*.75+goat*.8+link*.55+side*.22,0,1)
+    elif st=='goatee':
+        thin=sm(.60,.46,x)*sm(.06,.11,y+.10*x)*sm(.30,.20,y+.12*x)*sm(-.7,-.4,z);r=np.clip(thin*1.5+goat*.8+link*.5+side*.55+.12*sm(.9,.6,x)*sm(.35,.1,y),0,1.6)
     elif st=='full':r=np.clip(must+goat+link+side*.95,0,1)
     elif st=='stubble':r=np.clip(must+goat+side*.6,0,1)
     return r*c['beard']
@@ -74,7 +77,7 @@ T,TT=tri([FA[k] for k in face],[FT[k] for k in face])
 tight=V[15328:18002]
 S=A.tex
 att=np.concatenate([V0[T]*0+V[T],lips[T][...,None],hs[T][...,None],ear[T][...,None],nrm[T],hw[T][...,None]],2)
-img,mask=raster(VT[TT],att,S);P=img[...,:3];sk0=np.array(c['skin'])
+img,mask=raster(VT[TT],att,S);P=img[...,:3];sk0=np.array(c['skin'])*np.array([.80,.76,.72])
 n1=fbm(P,2.2);n2=fbm(P,14,3);n3=noise(P,60)
 col=np.ones(P.shape,np.float32)*sk0
 col*=(.86+.20*n1+.10*n2+.06*n3)[...,None]
@@ -92,9 +95,9 @@ hc=np.array([.028,.022,.02]) if A.who not in('pappu','warden') else np.array([.1
 bb=np.clip(bm*(.45+.75*gr),0,1)*.9;col=col*(1-bb[...,None])+hc*bb[...,None]
 # brows
 for e in(eL,eR):
-    u=(x-e[0])*np.sign(e[0]-ey[0]);yb=e[1]+.36+.10*np.clip(1-((u-.10)/.45)**2,-1,1);w=(.075 if sex=='male' else .045)*np.clip(1.15-(u+.35)/1.0,.25,1)
-    b=np.exp(-((y-yb)/w)**2)*sm(-.42,-.30,u)*sm(.58,.42,u)*(z>e[2]-.3)*(.65+.5*gr);b=np.clip(b,0,.95);col=col*(1-b[...,None])+hc*.9*b[...,None]
-sc=img[...,4]*(1-img[...,5]);den={'crop':.93,'thin':.55,'bob':1,'mop':.97}[c['hair']];h_=np.clip(sc*den*(.8+.35*gr),0,1);col=col*(1-h_[...,None])+hc*h_[...,None]
+    u=(x-e[0])*np.sign(e[0]-ey[0]);yb=e[1]+.255+.055*np.clip(1-((u-.10)/.30)**2,-1.5,1);w=(.050 if sex=='male' else .030)*np.clip(1.15-(u+.2)/.8,.25,1)
+    b=np.exp(-((y-yb)/w)**2)*sm(-.22,-.14,u)*sm(.44,.30,u)*(z>e[2]-.3)*(.65+.5*gr);b=np.clip(b,0,.95);col=col*(1-b[...,None])+hc*.9*b[...,None]
+sc=scalp(P,True)*hd*(1-np.clip(img[...,5]*4,0,1));den={'crop':.93,'thin':.55,'bob':1,'mop':.97}[c['hair']];h_=np.clip(sc*den*(.8+.35*gr),0,1);col=col*(1-h_[...,None])+hc*h_[...,None]
 rough=np.clip(.52+.15*(n2-.5)-.10*blob(nose,.4)-.08*(z>ey[2])*sm(ey[1]+.4,ey[1]+.8,y)*(1-sc),.3,.8)
 col=dilate(np.clip(col,0,1)**(1/2.2),mask,10);nh=np.clip(n2*.55+n3*.45,0,1)*(1+.0)+bb*.5*gr
 def normalmap(h,k,mask=None):
@@ -105,7 +108,7 @@ def normalmap(h,k,mask=None):
 out=f'{A.out}/{A.who}';os.makedirs(out,exist_ok=True)
 er=mask
 for _ in range(2):er=er&np.roll(er,1,0)&np.roll(er,-1,0)&np.roll(er,1,1)&np.roll(er,-1,1)
-skin=material('skin',image('skin',col,out),image('skin_n',normalmap(nh,.9,er),out),rough=.55)
+skin=material('skin',image('skin',col,out),image('skin_n',normalmap(nh,.30,er),out),rough=.55)
 # ---------- body (drop faces under clothes)
 wr=(J['upperarm01.L'][0]*.42+J['lowerarm01.L'][0]*.58);ank=J['foot.L'][0][1];hip=J['upperleg01.L'][0][1];nk=J['neck01'][0]
 armax=lambda P:np.abs(P[:,0])
@@ -113,7 +116,7 @@ sl_o=J['shoulder01.L'][1];sl_d=(J['lowerarm01.L'][0]-J['upperarm01.L'][0]);sl_L=
 def armt(P):
     Q=P.copy();Q[:,0]=np.abs(Q[:,0]);return ((Q-ua)@sl_d)/sl_L     # 0 shoulder .. 1 elbow
 at=armt(V);aw=sum(W[b] for b in('upperarm01.L','upperarm01.R','lowerarm01.L','lowerarm01.R','lowerarm02.L','lowerarm02.R','wrist.L','wrist.R'))+sum(W[b] for b in KEEP if b.startswith('finger'))
-hidden=((V[:,1]<nk[1]-.35)&(V[:,1]>ank+.1)&~((aw>.5)&(at>.42)))|(V[:,1]<=ank+.1)
+hidden=((V[:,1]<nk[1]-.95)&(V[:,1]>ank+.1)&~((aw>.5)&(at>.42)))|(V[:,1]<=ank+.1)
 kf=[k for k in face if not all(hidden[i] for i in FA[k])]
 def compact(fs,ids=None):
     u=sorted({i for f in fs for i in f});r={i:n for n,i in enumerate(u)};return np.array(u),[[r[i] for i in f] for f in fs]
@@ -127,7 +130,7 @@ def addmorph(o,ids):
     for n,md in EX.items():
         Z=shape(np.zeros_like(V),md)*c['head']
         if np.abs(Z[ids]).max()<1e-5:continue
-        k=o.shape_key_add(name=n)
+        k=o.shape_key_add(name=n,from_mix=False);k.value=0
         for j,i in enumerate(ids):
             d=Z[i]
             if abs(d).max()>1e-6:k.data[j].co=B(V[i]+d)
@@ -157,21 +160,41 @@ for sd,e in(('L',J['eye.L'][0]),('R',J['eye.R'][0])):
     w={'eye.'+sd:np.ones(len(vs))};make_mesh('eye_'+sd,np.array(vs),fs,uv,w,arm,em)
 # ---------- clothes from the CC0 "tights" helper
 tq=iss('helper-tights');tu,tf=compact([FA[k] for k in tq]);tv=V[tu];tw=sub(W,tu)
+wrt=sum(a for b,a in tw.items() if b.startswith(('lowerarm02','wrist','finger')));taw=aw[tu]
 def garment(name,keep,cuts):
-    f=[x for x in tf if keep(tv[x].mean(0))];u,f=compact(f);o=make_mesh(name,tv[u],f,None,{b:a[u] for b,a in tw.items()},None,None)
+    f=[x for x in tf if keep(tv[x].mean(0),wrt[x].mean(),taw[x].mean())];u,f=compact(f);o=make_mesh(name,tv[u],f,None,{b:a[u] for b,a in tw.items()},None,None)
     bm=bmesh.new();bm.from_mesh(o.data)
-    for co,no in cuts:
-        bmesh.ops.bisect_plane(bm,geom=bm.verts[:]+bm.edges[:]+bm.faces[:],plane_co=B(co),plane_no=Vector((no[0],-no[2],no[1])),clear_outer=True)
+    for co,no,*arm_ in cuts:
+        g_=bm.verts[:]+bm.edges[:]+bm.faces[:]
+        if arm_:
+            def ok(v):
+                q=np.array([v.co.x*10*arm_[0],v.co.z*10,-v.co.y*10]);d=q-ua;return q[0]>ua[0]-.15 and np.linalg.norm(d-sl_d*(d@sl_d))<1.25 and d@sl_d>.2
+            fs_=[f for f in bm.faces if all(ok(v) for v in f.verts)];es={e for f in fs_ for e in f.edges};vs_={v for f in fs_ for v in f.verts};g_=list(vs_)+list(es)+fs_
+        bmesh.ops.bisect_plane(bm,geom=g_,plane_co=B(co),plane_no=Vector((no[0],-no[2],no[1])),clear_outer=True)
     bm.to_mesh(o.data);bm.free();return o
 waist=hip+(.55 if sex=='male' else .75);hem=hip-(.62 if sex=='male' else .25);sleeve=.62 if sex=='male' else .45
-def tkeep(p):
+def tkeep(p,wr_,aw_):
+    if wr_>.3 or abs(p[0])>ua[0]+abs(J['lowerarm01.L'][0][0]-ua[0])*.92:return False
     a=armt(p[None])[0];q=p.copy();q[0]=abs(q[0]);far=np.linalg.norm((q-ua)-sl_d*((q-ua)@sl_d));onarm=a>.05 and far<1.1 and q[0]>ua[0]-.1
     return p[1]>hem-1 and p[1]<nk[1]+.6 and (a<sleeve+.3 if onarm else True) and not(onarm and a>sleeve+.3)
+leg_in=[p for p in (tv[f].mean(0) for f in tf) if abs(p[0])<.12 and p[1]<hip+1]
+hipc=min(p[1] for p in leg_in)+.38
+print('hip',hip,'crotch',hipc)
 mir=np.array([-1,1,1]);pc=ua+sl_d*sl_L*sleeve
-tee=garment('tee',tkeep,[((0,hem,0),(0,-1,0)),(pc,sl_d),(pc*mir,sl_d*mir),((0,nk[1]-.02,nk[2]),(0,1,-.55))])
+tee=garment('tee',tkeep,[((0,hipc,0),(0,-1,0)),(pc,sl_d,1),(pc*mir,sl_d*mir,-1),((0,nk[1]-.10,nk[2]),(0,1,.42))])
+def ring(o,sel,steps):
+    """extrude the open edge loops picked by sel; steps = [(dx outward scale, dy)]"""
+    bm=bmesh.new();bm.from_mesh(o.data);dl=bm.verts.layers.deform.active
+    E_=[e for e in bm.edges if e.is_boundary and all(sel(v.co*10) for v in e.verts)]
+    for sc_,dy in steps:
+        g_=bmesh.ops.extrude_edge_only(bm,edges=E_)['geom'];vs_=[v for v in g_ if isinstance(v,bmesh.types.BMVert)];c_=sum((v.co for v in vs_),Vector())/len(vs_)
+        for v in vs_:v.co.x=c_.x+(v.co.x-c_.x)*sc_;v.co.y=c_.y+(v.co.y-c_.y)*sc_;v.co.z+=dy/10
+        E_=[e for e in g_ if isinstance(e,bmesh.types.BMEdge)]
+    bm.normal_update();bm.to_mesh(o.data);bm.free()
+n_=max(1,int((hipc-hem)/.3));ring(tee,lambda c:abs(c.z-hipc)<.12 and abs(c.x)<2.6,[(1.0,-(hipc-hem)/n_)]*n_)
 def tomh(co):return np.array([co.x*10,co.z*10,-co.y*10])
 def edit(o,fn):
-    o.data.update();N_=[v.normal.copy() for v in o.data.vertices]
+    o.data.update();N_=[v.normal*.1 for v in o.data.vertices]
     for v,n in zip(o.data.vertices,N_):v.co=B(fn(tomh(v.co),tomh(n)))
 def subdiv(o,n):
     m=o.modifiers.new('s','SUBSURF');m.levels=n;m.render_levels=n;bpy.context.view_layer.objects.active=o;bpy.ops.object.modifier_apply(modifier=m.name)
@@ -193,11 +216,14 @@ def drape(o,pin=None,frames=22,stiff=8,shrink=0.):
     bpy.context.view_layer.objects.active=o;bpy.ops.object.modifier_apply(modifier='cloth')
     if pin is not None:o.vertex_groups.remove(o.vertex_groups['PIN'])
     bpy.context.scene.frame_set(1)
+ring(tee,lambda c:c.z>nk[1]-1.1 and abs(c.x)<1.4,[(.985,.02),(.965,.07),(.93,.03),(.93,-.05)])
 drape(tee,lambda p:p[1]>nk[1]-.45 and abs(p[0])<1.3)
-def pkeep(p):return p[1]<waist+.4 and p[1]>ank-.6 and abs(p[0])<3
+def pkeep(p,wr_,aw_):return aw_<.4 and p[1]<waist+.4 and p[1]>ank-.6 and abs(p[0])<3
 pants=garment('pants',pkeep,[((0,waist,0),(0,1,0)),((0,ank+.05,0),(0,-1,0))])
 def pinfl(p,n):
-    t=np.clip((hip-p[1])/(hip-ank),0,1);d=n.copy();d[1]*=.2;k=(.10+.20*t) if sex=='male' else (.06+.06*t);return p+d*k
+    t=np.clip((hip-p[1])/(hip-ank),0,1);d=n.copy();d[1]*=.2
+    if p[1]>hem+.12:return p-d*.04
+    k=(.10+.20*t) if sex=='male' else (.06+.06*t);return p+d*k
 edit(pants,pinfl);subdiv(pants,1 if sex!='male' else 2)
 def pf(p,n):
     t=np.clip((hip-p[1])/(hip-ank),0,1);k=math.exp(-((t-.5)/.10)**2)*.7+math.exp(-((t-.97)/.13)**2)*1.2+.12+math.exp(-(t/.08)**2)*.4
@@ -242,8 +268,9 @@ def denim():
     a=a*(.65+.5*fbm(p,2)+.25*((np.arange(n)[None]+np.arange(n)[:,None])%3==0))[...,None]*(1+.9*w[...,None]);return np.clip(a,0,1)**(1/2.2)
 pants.data.materials.append(material('pants',image('pants',denim(),out),rough=.9,double=True));bind(pants,arm)
 # ---------- shoes: inflated foot with sole
-ff=[k for k in face if V[FA[k]].mean(0)[1]<ank+.35];fu,f3=compact([FA[k] for k in ff]);sv=V[fu]+nrm[fu]*.13;sv[:,1]=np.maximum(sv[:,1],.06);fwd=sm(ank*0+J['foot.L'][0][2]+.8,J['toe1-1.L'][1][2]+.2,sv[:,2]);sv[:,1]+=.05*fwd
+ff=[k for k in face if V[FA[k]].mean(0)[1]<ank+.35];fu,f3=compact([FA[k] for k in ff]);sv=V[fu]+nrm[fu]*.17;sv[:,1]=np.maximum(sv[:,1],.06);fwd=sm(ank*0+J['foot.L'][0][2]+.8,J['toe1-1.L'][1][2]+.2,sv[:,2]);sv[:,1]+=.05*fwd
 sh=make_mesh('shoes',sv,f3,None,sub(W,fu),arm,material('shoe',color=(*c['shoe'],1),rough=.6,double=True))
+_b=bmesh.new();_b.from_mesh(sh.data);bmesh.ops.holes_fill(_b,edges=[e for e in _b.edges if e.is_boundary],sides=0);_b.to_mesh(sh.data);_b.free()
 m_=sh.modifiers.new('r','REMESH');m_.mode='VOXEL';m_.voxel_size=.011;bpy.context.view_layer.objects.active=sh;sh.modifiers.move(1,0);vg=[(tuple(v.co)) for v in sh.data.vertices];src=sh.data.copy()
 bpy.ops.object.modifier_apply(modifier='r')
 kd=__import__('mathutils').kdtree.KDTree(len(vg));[kd.insert(q,i) for i,q in enumerate(vg)];kd.balance();sw=sub(W,fu);sh.vertex_groups.clear();ix=np.array([kd.find(v.co)[1] for v in sh.data.vertices]);setw(sh,{b:a[ix] for b,a in sw.items()})
@@ -264,6 +291,7 @@ def strands(n=512,seed=2,wave=.02):
                 q%=n;a=min(1,ww-abs(q-x)+.3)
                 if a>0 and a>=im[j,q,3]*.7:im[j,q,:3]=hc*br;im[j,q,3]=max(im[j,q,3],a)
     im[...,:3]=np.where(im[...,3:]>0,im[...,:3],hc);im[...,:3]=np.clip(im[...,:3],0,1)**(1/2.2);return im
+KS=7
 def shells(name,mask,L,layers,dens,seed,fs_src=face,th=.35,lean=(0,0,0)):
     """short hair as fur shells"""
     q=[k for k in fs_src if mask[FA[k]].mean()>th];u,f=compact([FA[k] for k in q]);r=np.random.RandomState(seed);n=512
@@ -287,7 +315,7 @@ def shells(name,mask,L,layers,dens,seed,fs_src=face,th=.35,lean=(0,0,0)):
             FF.append([off+f_ for f_ in f[q.index(kf_)]]) if False else None
         for fi,kf_ in enumerate(q):
             if mask[FA[kf_]].mean()<th+.35*(t-.2):continue
-            FF.append([off+i for i in f[fi]]);UU.append([((VT[t_][0]*5%1.0*0+((VT[t_][0]*3.0)))/1,VT[t_][1]*3.0) for t_ in FT[kf_]]);U_=UU[-1]
+            FF.append([off+i for i in f[fi]]);UU.append([((VT[t_][0]*5%1.0*0+((VT[t_][0]*KS)))/1,VT[t_][1]*KS) for t_ in FT[kf_]]);U_=UU[-1]
             bx=math.floor(min(a[0] for a in U_));w_=max(a[0] for a in U_)-bx
             UU[-1]=[((ls+min(.998,max(.002,(a[0]-bx)/max(1,w_))))/4,a[1]) for a in U_]
     o=make_mesh(name,np.array(VV),FF,UU,{b:a[ids] for b,a in W.items()},arm,mt);return o
@@ -306,19 +334,19 @@ def cards(name,mask,num,length,seg,width,seed,grav,lift,noise_=.25,part=None,tex
             if s_<seg:FF.append([off+2*s_,off+2*s_+1,off+2*s_+3,off+2*s_+2]);UU.append([(u0,1-t),(u0+1/6,1-t),(u0+1/6,1-(s_+1)/seg),(u0,1-(s_+1)/seg)])
     return make_mesh(name,np.array(VV),FF,UU,{b:a[ids] for b,a in W.items()},arm,tex)
 hm=hs.copy()
-if c['hair']=='crop':shells('hair',hm,.17,7,9000,3,lean=(0,.1,.35))
-if c['hair']=='thin':shells('hair',hm*np.where((V[:,1]-ey[1])/hh>.78,.35,1),.13,5,5200,4,lean=(0,0,-.3))
+if c['hair']=='crop':shells('hair',hm,.13,7,26000,3,lean=(0,.1,.35))
+if c['hair']=='thin':shells('hair',hm*np.where((V[:,1]-ey[1])/hh>.78,.35,1),.13,5,13000,4,lean=(0,0,-.3))
 if c['hair'] in('mop','bob'):
-    st=material('hairc',image('hairc',strands(),out),rough=.5,alpha='MASK',double=True);shells('hair',hm,.12,4,9000,5)
-    if c['hair']=='mop':cards('hair_c',hm,900,lambda p:.75+.35*(p[2]>ey[2]-.6*hh),4,.11,6,.55,.55,.35,tex=st,style=lambda p,n,r:[.35*np.sign(p[0]-ey[0]-.3),.1,.35])
-    else:cards('hair_c',hm,1500,lambda p:3.4 if (p[1]-ey[1])/hh<.75 else 4.0,9,.13,6,.9,.25,.12,tex=st,style=lambda p,n,r:[.9*np.sign(p[0]-ey[0]-.18),.15,-.45])
-bmv=beardmask(V)*(lips<.35)*(V[:,2]>ey[2]-1.9*hh)*hw
-if c['beard']>0 and bmv.max()>.3:shells('beard',np.clip(bmv/c['beard'],0,1)*(1 if c['beard_style']!='goatee' else np.clip(beardmask(V)*2.2,0,1)),{'mustache':.10,'bigmustache':.17,'goatee':.045,'full':.09,'stubble':.02}[c['beard_style']],4,7000,8,th=.42,lean=(0,-.6,0))
+    st=material('hairc',image('hairc',strands(),out),rough=.5,alpha='MASK',double=True);shells('hair',hm,.12,4,24000,5)
+    if c['hair']=='mop':cards('hair_c',hm,1000,lambda p:.7+.45*(p[2]>ey[2]-.6*hh),5,.11,6,1.5,.40,.22,tex=st,style=lambda p,n,r:[.35*np.sign(p[0]-ey[0]-.3),.1,.35])
+    else:cards('hair_c',hm,1500,lambda p:3.4 if (p[1]-ey[1])/hh<.75 else 4.2,12,.13,6,3.6,.22,.05,tex=st,style=lambda p,n,r:[(.55 if p[2]>ey[2]-.9*hh else .12)*np.sign(p[0]-ey[0]-.18),-.05,-.35 if p[2]>ey[2]-1.0*hh else -.8])
+bmv=beardmask(V)*(lips<.35)*(ear<.02)*sm(1.0,.8,np.abs(V[:,0]-ey[0])/ .95)*(V[:,2]>ey[2]-1.9*hh)*hw
+if c['beard']>0 and c['beard_style']!='goatee' and bmv.max()>.3:shells('beard',np.clip(bmv/c['beard'],0,1)*(1 if c['beard_style']!='goatee' else np.clip((beardmask(V)-.30)*4,0,1)),{'mustache':.10,'bigmustache':.17,'goatee':.03,'full':.09,'stubble':.02}[c['beard_style']],4,20000,8,th=.30,lean=(0,-.6,0))
 # ---------- glasses
 if c.get('glasses'):
     gb=material('lens',color=(.02,.07,.26,1),rough=.06,metal=.55,double=True);fr=material('frame',color=(.02,.02,.025,1),rough=.35)
     zf=max(eL[2],eR[2])+.62;VV=[];FF=[]
-    nx,ny=25,9;wd=.93;hgt=.33
+    nx,ny=25,9;wd=.90;hgt=.30
     for j in range(ny):
         for i in range(nx):
             s=i/(nx-1)*2-1;t=j/(ny-1)*2-1;edge=(1-abs(s)**7);yy=t*hgt*(edge**.35)
