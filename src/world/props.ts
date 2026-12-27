@@ -5,7 +5,7 @@ import { Buf, hex } from './geo';
 /** Hand-built street props. Each returns vertex-coloured geometry, y up, facing +z. */
 const M = (x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz));
 const C: Record<string, number[]> = {}; const c = (h: string) => (C[h] ??= hex(h));
-const BOX = new THREE.BoxGeometry(1, 1, 1), CYL = new THREE.CylinderGeometry(1, 1, 1, 12), SPH = new THREE.SphereGeometry(1, 12, 8);
+const BOX = new THREE.BoxGeometry(1, 1, 1), CYL = new THREE.CylinderGeometry(1, 1, 1, 12), CY2 = new THREE.CylinderGeometry(1, 1, 1, 30), SPH = new THREE.SphereGeometry(1, 16, 11);
 const rb = (w: number, h: number, d: number, r: number, s = 1) => new RoundedBoxGeometry(w, h, d, s, r);
 const pipe = (pts: number[][], r: number, seg = 12, rad = 6) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...(p as [number, number, number]))), false, 'catmullrom', 0.12), seg, r, rad);
 const ext = (pts: number[][], depth: number, bevel: number, curve = false) => { const s = curve ? new THREE.Shape(new THREE.SplineCurve(pts.map((p) => new THREE.Vector2(p[0], p[1]))).getPoints(28)) : new THREE.Shape(pts.map((p) => new THREE.Vector2(p[0], p[1]))); const g = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2, curveSegments: 8 }); g.translate(0, 0, -depth / 2); return g; };
@@ -58,12 +58,26 @@ export function auto() {
   return b.geo();
 }
 /** Small hatchback, lofted from side sections. */
+/** Smooth skin through rounded cross sections: [z, half width, bottom, top, squareness]. */
+function loft(secs: number[][], n = 28) {
+  const p: number[] = [], id: number[] = [], m = n + 1; secs.forEach(([z, w, y0, y1, e = 0.45]) => { for (let k = 0; k <= n; k++) { const a = (k / n) * 6.28318, cs = Math.cos(a), sn = Math.sin(a), sg = (v: number, q: number) => Math.sign(v) * Math.pow(Math.abs(v), q); p.push(sg(cs, e) * w, (y0 + y1) / 2 + (sg(sn, e) * (y1 - y0)) / 2, z); } });
+  for (let i = 0; i < secs.length - 1; i++) for (let k = 0; k < n; k++) { const a = i * m + k, b = a + 1, c2 = a + m, d = c2 + 1; id.push(a, b, d, a, d, c2); } for (const [o, f] of [[0, 0], [(secs.length - 1) * m, 1]]) for (let k = 1; k < n - 1; k++) f ? id.push(o, o + k, o + k + 1) : id.push(o, o + k + 1, o + k);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(id); g.computeVertexNormals(); const N = g.attributes.normal as THREE.BufferAttribute; for (let i = 0; i < secs.length; i++) { const a = i * m, b = a + n, x = N.getX(a) + N.getX(b), y = N.getY(a) + N.getY(b), z = N.getZ(a) + N.getZ(b), l = Math.hypot(x, y, z) || 1; N.setXYZ(a, x / l, y / l, z / l); N.setXYZ(b, x / l, y / l, z / l); } return g;
+}
+/** Small Indian hatchback. */
 export function car(col = '#d9dbdd') {
-  const b = new Buf(), f = c(col), k = c('#121417'), gl = c('#1c262c');
-  const prof = [[-1.85, 0.42], [-1.88, 0.78], [-1.7, 0.98], [-0.9, 1.02], [0.55, 0.98], [1.45, 0.84], [1.82, 0.7], [1.86, 0.4], [1.55, 0.26], [-1.6, 0.26]]; b.add(ext(prof, 1.36, 0.1), M(0, 0, 0, 0, -Math.PI / 2, 0), f);
-  b.add(ext([[-1.72, 0.98], [-1.42, 1.42], [-0.9, 1.5], [0.0, 1.49], [0.62, 1.0]], 1.16, 0.09), M(0, 0, 0, 0, -Math.PI / 2, 0), gl); b.add(rb(1.2, 0.06, 1.35, 0.03), M(0, 1.555, -0.66), f); for (const x of [-0.655, 0.655]) { b.add(BOX, M(x, 1.24, -0.42, 0, 0, 0, 0.05, 0.52, 0.09), f); b.add(pipe([[x, 1.0, 0.62], [x * 0.95, 1.53, -0.03]], 0.028, 4), new THREE.Matrix4(), f); b.add(pipe([[x, 0.98, -1.68], [x * 0.95, 1.5, -1.35]], 0.045, 4), new THREE.Matrix4(), f); b.add(rb(0.12, 0.11, 0.17, 0.04), M(x * 1.28, 1.05, 0.5), f); b.add(rb(0.34, 0.13, 0.08, 0.04), M(x * 0.82, 0.72, 1.86, 0, x * 0.5, 0), c('#fbfaf0')); b.add(rb(0.2, 0.22, 0.06, 0.03), M(x * 0.98, 0.82, -1.91), c('#c01010')); }
-  b.add(rb(0.8, 0.16, 0.05, 0.03), M(0, 0.5, 1.93), k); b.add(rb(0.46, 0.11, 0.02, 0.005), M(0, 0.42, 1.965), c('#ffffff')); b.add(rb(0.46, 0.11, 0.02, 0.005), M(0, 0.55, -1.96), c('#ffffff'));
-  for (const x of [-0.7, 0.7]) for (const z of [-1.15, 1.18]) { b.add(CYL, M(x, 0.31, z, 0, 0, Math.PI / 2, 0.36, 0.2, 0.36), k); wheel(b, z, 0.3, false, 0.075, 0.3, '#101012', x * 1.06); }
+  const b = new Buf(), f = c(col), k = c('#0d0f11'), gl = c('#10181d'), ch = c('#b9bdc2'), I = new THREE.Matrix4();
+  b.add(loft([[-1.86, 0.6, 0.42, 0.72, 0.6], [-1.83, 0.69, 0.34, 0.9], [-1.72, 0.75, 0.27, 0.99, 0.4], [-1.3, 0.79, 0.24, 1.03, 0.36], [-0.5, 0.805, 0.23, 1.02, 0.34], [0.3, 0.805, 0.23, 1.0, 0.34], [0.85, 0.79, 0.24, 0.97, 0.37], [1.3, 0.77, 0.25, 0.91, 0.42], [1.62, 0.73, 0.27, 0.83, 0.48], [1.8, 0.66, 0.31, 0.74, 0.55], [1.87, 0.52, 0.38, 0.62, 0.7]]), I, f);
+  b.add(loft([[-1.7, 0.6, 0.86, 1.0, 0.5], [-1.5, 0.655, 0.86, 1.3, 0.5], [-1.28, 0.655, 0.86, 1.47, 0.48], [-0.8, 0.655, 0.86, 1.54, 0.46], [-0.2, 0.655, 0.86, 1.53, 0.46], [0.15, 0.655, 0.86, 1.42, 0.5], [0.55, 0.65, 0.86, 1.18, 0.5], [0.88, 0.62, 0.86, 0.99, 0.55]]), I, gl);
+  b.add(loft([[-1.42, 0.5, 1.4, 1.43, 0.6], [-1.3, 0.6, 1.44, 1.5, 0.5], [-0.8, 0.62, 1.49, 1.58, 0.5], [-0.25, 0.61, 1.48, 1.57, 0.5], [0.0, 0.55, 1.45, 1.505, 0.6]]), I, f);
+  for (const x of [-1, 1]) {
+    b.add(pipe([[x * 0.6, 1.0, 0.86], [x * 0.625, 1.28, 0.42], [x * 0.585, 1.49, 0.02], [x * 0.585, 1.51, -0.6], [x * 0.59, 1.45, -1.3], [x * 0.62, 1.02, -1.62]], 0.034, 18, 6), I, f); b.add(pipe([[x * 0.655, 1.0, -0.42], [x * 0.655, 1.25, -0.42], [x * 0.59, 1.5, -0.42]], 0.036, 6, 5), I, k);
+    for (const z of [-0.42, 0.62]) b.box([0, 0, 0], [1, 0], [0, 1], Math.min(x * 0.8, x * 0.809), Math.max(x * 0.8, x * 0.809), 0.4, 0.93, z - 0.006, z + 0.006, k); for (const z of [-0.62, 0.4]) b.add(rb(0.03, 0.03, 0.17, 0.012), M(x * 0.812, 0.84, z), ch); b.add(rb(0.02, 0.07, 2.5, 0.01), M(x * 0.806, 0.5, 0), k);
+    b.add(rb(0.17, 0.12, 0.1, 0.045), M(x * 0.83, 1.06, 0.62), f); b.add(rb(0.12, 0.08, 0.02, 0.01), M(x * 0.83, 1.06, 0.565), ch);
+    b.add(SPH, M(x * 0.56, 0.69, 1.7, 0, x * 0.5, x * 0.15, 0.19, 0.095, 0.12), c('#eef2f2')); b.add(SPH, M(x * 0.53, 0.68, 1.735, 0, x * 0.5, 0, 0.07, 0.07, 0.11), c('#8fa0a8')); b.add(rb(0.1, 0.3, 0.1, 0.04), M(x * 0.67, 0.82, -1.79, 0, x * -0.35, 0), c('#a30c0c')); b.add(rb(0.09, 0.07, 0.1, 0.03), M(x * 0.675, 0.72, -1.805, 0, x * -0.35, 0), c('#e08a1e')); b.add(SPH, M(x * 0.5, 0.42, 1.79, 0, 0, 0, 0.065, 0.055, 0.05), ch);
+  }
+  b.add(rb(0.74, 0.1, 0.05, 0.025), M(0, 0.66, 1.845), k); b.add(rb(0.12, 0.05, 0.03, 0.012), M(0, 0.665, 1.875), ch); b.add(rb(0.95, 0.15, 0.06, 0.03), M(0, 0.41, 1.835), k); b.add(rb(0.44, 0.1, 0.02, 0.005), M(0, 0.53, 1.885), c('#f5f5f0')); b.add(rb(0.44, 0.1, 0.02, 0.005), M(0, 0.6, -1.87), c('#f5f5f0')); b.add(rb(1.1, 0.1, 0.05, 0.03), M(0, 0.4, -1.845), k); b.add(pipe([[-0.35, 1.03, 0.86], [0.1, 1.1, 0.72]], 0.008, 2, 4), I, k); b.add(pipe([[0.12, 1.03, 0.86], [0.5, 1.1, 0.7]], 0.008, 2, 4), I, k); b.tube([0.35, 1.56, -1.2], [0.38, 1.84, -1.42], 0.006, k);
+  for (const x of [-1, 1]) for (const z of [-1.15, 1.18]) { b.add(CY2, M(x * 0.715, 0.34, z, 0, 0, Math.PI / 2, 0.365, 0.185, 0.365), k); b.add(CY2, M(x * 0.75, 0.3, z, 0, 0, Math.PI / 2, 0.19, 0.13, 0.19), c('#8b9096')); wheel(b, z, 0.3, false, 0.075, 0.3, '#101012', x * 0.745); }
   return b.geo();
 }
 export function chair(col = '#b71c1c') { const b = new Buf(), f = c(col); b.add(rb(0.44, 0.035, 0.42, 0.015), M(0, 0.43, 0), f); for (const x of [-0.19, 0.19]) for (const z of [-0.18, 0.18]) b.add(pipe([[x * 0.95, 0.43, z], [x * 1.15, 0, z * 1.15]], 0.02, 3, 5), new THREE.Matrix4(), f); b.add(ext([[-0.2, 0], [-0.21, 0.36], [0, 0.42], [0.21, 0.36], [0.2, 0]], 0.02, 0.01, false), M(0, 0.44, -0.2, -0.16), f); for (const x of [-0.22, 0.22]) b.add(pipe([[x, 0.72, -0.24], [x, 0.68, 0.14], [x, 0.43, 0.17]], 0.017), new THREE.Matrix4(), f); return b.geo(); }

@@ -61,7 +61,7 @@ vec3 gridIrr(vec3 p, out vec2 dir){
 }
 `;
 
-export type LitOpts = { grime?: number; ground?: 'road' | 'walk' | 'dirt'; skin?: boolean; windows?: boolean; leaf?: boolean; interior?: boolean };
+export type LitOpts = { grime?: number; ground?: 'road' | 'walk' | 'dirt'; skin?: boolean; windows?: boolean; leaf?: boolean; interior?: boolean; flood?: string; tint?: boolean };
 
 /** Adds lamp-grid light, fog, grime and wetness to a standard material. */
 export function lit<T extends THREE.Material>(m: T, o: LitOpts = {}): T {
@@ -77,6 +77,9 @@ export function lit<T extends THREE.Material>(m: T, o: LitOpts = {}): T {
         #endif
         vWP=(modelMatrix*wp_).xyz;`);
     let f = s.fragmentShader.replace('#include <common>', '#include <common>\n' + COMMON + (o.ground ? 'uniform sampler2D reflT; uniform float reflOn, uRain; uniform mat4 reflMat; float wetM=0.;' : ''));
+    // shirts of the crowd: swaps the cloth colour and keeps print and folds
+    if (o.tint) { Object.assign(s.uniforms, { tA: { value: m.userData.from }, tB: { value: m.userData.to } }); f = f.replace('#include <common>', '#include <common>\nuniform vec3 tA,tB;').replace('#include <color_fragment>', `#include <color_fragment>
+      { vec3 c0=diffuseColor.rgb; float k=smoothstep(.90,.97,dot(normalize(c0+1e-4),normalize(tA))); float l=dot(c0,vec3(.3,.5,.2))/dot(tA,vec3(.3,.5,.2)); diffuseColor.rgb=mix(c0,tB*l,k); }`); }
     if (o.grime) f = f.replace('#include <color_fragment>', `#include <color_fragment>
       { vec3 an=abs(normalize(cross(dFdx(vWP),dFdy(vWP)))); float along=an.x>an.z?vWP.z:vWP.x;
         float st=texture2D(noiseT,vec2(along*.037+vWP.y*.004,vWP.y*.012)).a*.75+texture2D(noiseT,vec2(along*.013,vWP.y*.03)).r*.25; float bl=texture2D(noiseT,vec2(along,vWP.y)*.045).r; float fi=texture2D(noiseT,vec2(along,vWP.y)*.31).g;
@@ -111,6 +114,9 @@ export function lit<T extends THREE.Material>(m: T, o: LitOpts = {}): T {
       ${o.ground ? `if(reflOn>.5){ vec4 rp=reflMat*vec4(vWP,1.); vec2 q=rp.xy/rp.w; vec3 wn=inverseTransformDirection(normal,viewMatrix); q+=wn.xz*.10; vec3 V=normalize(cameraPosition-vWP); float fz=.03+.97*pow(1.-max(V.y,0.),5.);
           vec3 rc=texture2D(reflT,q).rgb; vec3 rb=(texture2D(reflT,q+vec2(0.,.02)).rgb+texture2D(reflT,q-vec2(0.,.02)).rgb+texture2D(reflT,q+vec2(.006,.045)).rgb+texture2D(reflT,q-vec2(.006,.045)).rgb+rc)*.2;
           reflectedLight.indirectSpecular+=mix(rb*.35,rc,wetM)*fz*(.25*uWet+.95*wetM); }` : ''}`);
+    // floodlights on monuments: warm or white light from below that keeps the relief readable
+    if (o.flood) f = f.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      { vec3 wn=inverseTransformDirection(normal,viewMatrix); float sh=.30+.70*max(0.,dot(wn,normalize(vec3(.35,-.18,.9))))+.35*max(0.,dot(wn,normalize(vec3(-.8,-.3,-.3)))); sh*=.55+.45*exp(-max(vWP.y,0.)*.05); totalEmissiveRadiance+=diffuseColor.rgb*vec3(${o.flood})*uNight*sh; }`);
     if (o.windows) f = f.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance*=uNight;');
     f = f.replace('#include <fog_fragment>', `{ float d=length(cameraPosition-vWP); float hf=exp(-max(vWP.y,0.)*.03); float fa=1.-exp(-d*fogDen*mix(.6,1.,hf)); vec2 gd2; vec3 fi=gridIrr(vec3(vWP.x,min(vWP.y,4.),vWP.z),gd2);
         gl_FragColor.rgb=mix(gl_FragColor.rgb,fogCol+fi*.05*uNight,fa); }`);
