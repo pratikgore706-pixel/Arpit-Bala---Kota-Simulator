@@ -31,15 +31,15 @@ export class Sky {
     const H = ((this.hour % 24) + 24) % 24, a = ((H - 6) / 12) * Math.PI, el = Math.sin(a), sd = this.u.sunD.value as THREE.Vector3;
     sd.set(Math.cos(a) * 0.9, el, 0.45).normalize();
     const day = smooth(-0.08, 0.22, el), dusk = smooth(-0.22, 0.02, el) * (1 - smooth(0.12, 0.5, el)); this.night = 1 - smooth(-0.1, 0.12, el); G.night.value = this.night;
-    const z = mix(mix([0.006, 0.009, 0.022], [0.045, 0.165, 0.54], day), [0.10, 0.11, 0.24], dusk * 0.55), h = mix(mix([0.030, 0.027, 0.036], [0.44, 0.60, 0.80], day), [0.80, 0.40, 0.20], dusk * 0.55);
+    const z = mix(mix([0.006, 0.009, 0.022], [0.03, 0.15, 0.62], day), [0.09, 0.13, 0.30], dusk * 0.5), h = mix(mix([0.030, 0.027, 0.036], [0.30, 0.54, 0.92], day), [0.95, 0.44, 0.14], dusk * 0.62);
     this.u.zen.value.setRGB(z[0], z[1], z[2]); this.u.hor.value.setRGB(h[0], h[1], h[2]); const sc = mix([1, 0.42, 0.15], [1, 0.93, 0.8], smooth(0.02, 0.45, el)).map((v) => v * smooth(-0.06, 0.06, el)); this.u.sunC.value.setRGB(sc[0], sc[1], sc[2]); this.u.cl.value = this.clouds * (0.5 + 0.5 * this.night);
     G.fogColor.value.setRGB(h[0] * 0.8, h[1] * 0.8, h[2] * 0.82); G.fogDensity.value = (0.0055 * this.night + 0.0013 * (1 - this.night)) * this.haze;
-    if (this.night < 0.6) { this.sun.color.setRGB(sc[0], sc[1], sc[2]); this.sun.intensity = 5.4 * smooth(-0.02, 0.25, el) * (1 - this.clouds * 0.25); this.sun.position.copy(target).addScaledVector(sd, 110); }
+    if (this.night < 0.6) { this.sun.color.setRGB(sc[0], sc[1], sc[2]); this.sun.intensity = 6.6 * smooth(-0.02, 0.25, el) * (1 - this.clouds * 0.25); this.sun.position.copy(target).addScaledVector(sd, 110); }
     else { this.sun.color.setRGB(0.55, 0.68, 1); this.sun.intensity = 0.22; this.sun.position.copy(target).addScaledVector(this.u.moonD.value, 110); }
     // keep the shadow map from crawling
     const st = 90 / 2048 * 8; this.sun.target.position.set(Math.round(target.x / st) * st, 0, Math.round(target.z / st) * st); this.sun.position.sub(target).add(this.sun.target.position); this.sun.target.updateMatrixWorld();
-    this.hemi.color.setRGB(...(mix([0.10, 0.12, 0.2], [0.68, 0.73, 0.82], day) as [number, number, number])); this.hemi.groundColor.setRGB(...(mix([0.045, 0.036, 0.035], [0.42, 0.35, 0.27], day) as [number, number, number])); this.hemi.intensity = 0.55 + 0.02 * day;
+    this.hemi.color.setRGB(...(mix([0.10, 0.12, 0.2], [0.68, 0.73, 0.82], day) as [number, number, number])); this.hemi.groundColor.setRGB(...(mix([0.045, 0.036, 0.035], [0.42, 0.35, 0.27], day) as [number, number, number])); this.hemi.intensity = 0.55 - 0.02 * day;
     this.dome.position.copy(target);
-    if (force || Math.abs(H - this.envHour) > 0.5) { this.envHour = H; const old = this.env; this.env = this.pm.fromScene(this.envScene, 0, 0.1, 10); this.scene.environment = this.env.texture; this.scene.environmentIntensity = 0.55 - 0.17 * day; old?.dispose(); }
+    if (force || Math.abs(H - this.envHour) > 0.5) { this.envHour = H; const old = this.env; this.env = this.pm.fromScene(this.envScene, 0, 0.1, 10); this.scene.environment = this.env.texture; this.scene.environmentIntensity = 0.55 - 0.23 * day; old?.dispose(); }
   }
 }
