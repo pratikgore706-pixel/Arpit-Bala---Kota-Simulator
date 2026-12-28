@@ -3,6 +3,7 @@ import { cutAhead } from './auto';
 import { h } from '../ui/ui';
 import { count } from './awards';
 import type { Game } from './game';
+import { Hands } from './hands';
 import type { Npc } from './people';
 import { cigAt, makeCig } from './player';
 import { goIn, goOut } from './rooms';
@@ -34,8 +35,8 @@ class Song {
 
 /** Ira, 25: call her, she comes down from her PG, and the two of them spend the evening. Both are grown adults; the game shows hugs and kisses, nothing more. */
 export class Love {
-  n: Npc | null = null; state: 'home' | 'wait' | 'down' | 'with' | 'ride' = 'home'; private spot: any = null; private offSpot?: () => void; private t = 0; private sayT = 6; private line = 0; private left = 0; private song: Song; private cig = makeCig(); private smokes = false; private puff = 0; scene = false; hugging = false; private did = new Set<string>(); private boardT = 0; private apart = 0; private dest: { trip: Trip; x: number; z: number; time: number; cut?: boolean } | null = null;
-  constructor(private g: Game) { this.song = new Song(g); this.cig.visible = false; g.e.scene.add(this.cig); }
+  n: Npc | null = null; state: 'home' | 'wait' | 'down' | 'with' | 'ride' = 'home'; private spot: any = null; private offSpot?: () => void; private t = 0; private sayT = 6; private line = 0; private left = 0; private song: Song; private hands: Hands; private cig = makeCig(); smokes = false; private puff = 0; scene = false; hugging = false; private did = new Set<string>(); private boardT = 0; private apart = 0; private dest: { trip: Trip; x: number; z: number; time: number; cut?: boolean } | null = null;
+  constructor(private g: Game) { this.song = new Song(g); this.hands = new Hands(g); this.cig.visible = false; g.e.scene.add(this.cig); }
   get door() { return this.g.iraDoor; }
   // ---------- phone
   async call() {
@@ -47,14 +48,17 @@ export class Love {
   /** At the PG door without calling first. */
   async bell() { const { g } = this; g.a.fxs('bell'); await g.talk([pick(['Warden: Ladke allowed nahi. Uncle bhi nahi.', 'Warden: Kaun? Bhai ho uske? Uske toh gyarah bhai hain.']), 'Arpit[maaf]: Galat gate, aunty.'], [], { cam: false }); if (this.state === 'home') g.ui.toast('Phone (P) se Ira ko neeche bulao', '', 3200); }
   // ---------- every frame
+  /** May the two hold hands right now? */
+  private canHold() { const { g } = this, P = g.P, n = this.n; if (!n || this.state !== 'with' || this.scene || g.busy || P.veh || P.frozen || P.override || P.ch.rag || n.ch.rag || Math.abs(P.pos.y - n.pos.y) > 0.6) return false; return Math.hypot(n.pos.x - P.pos.x, n.pos.z - P.pos.z) < (this.hands.on ? 3 : 2.4); }
   update(dt: number) {
-    const { g } = this, P = g.P, n = this.n; if (this.state === 'home') return; if (this.state === 'wait') { if (Math.hypot(P.pos.x - this.door.x, P.pos.z - this.door.z) < 17 && P.speed < 6 && !g.busy) void this.come(); return; } if (!n) return;
-    if (this.smokes) { this.cig.visible = n.ch.obj.visible && !n.ch.rag; if (this.cig.visible) { cigAt(n.ch, this.cig, n.act === 'sutta'); if ((this.puff -= dt) < 0) { this.puff = 0.07; g.smoke.puff(V(0, 0, 0.082).applyMatrix4(this.cig.matrixWorld), V(0, 0.22, 0), 0.02, 1.8, 0.28, [1, 1, 1], 0.8); } } } else this.cig.visible = false;
+    const { g } = this, P = g.P, n = this.n; if (!this.canHold()) this.hands.off(); if (this.state === 'home') return; if (this.state === 'wait') { if (Math.hypot(P.pos.x - this.door.x, P.pos.z - this.door.z) < 17 && P.speed < 6 && !g.busy) void this.come(); return; } if (!n) return;
+    if (this.smokes) { this.cig.visible = n.ch.obj.visible && !n.ch.rag; if (this.cig.visible) { cigAt(n.ch, this.cig, n.act === 'sutta' && n.ch.speed < 0.1); if ((this.puff -= dt) < 0) { this.puff = 0.07; g.smoke.puff(V(0, 0, 0.082).applyMatrix4(this.cig.matrixWorld), V(0, 0.22, 0), 0.02, 1.8, 0.28, [1, 1, 1], 0.8); } } } else this.cig.visible = false;
     if (this.state === 'down') return; if (this.state === 'ride') { if (!P.veh) { this.off(); return; } if (this.dest) { const D = this.dest; D.time += dt; if (!D.cut && !D.trip.far && D.time > 14 && P.auto) { D.cut = true; void cutAhead(g); } if (!g.busy && !P.ch.rag && ((D.trip.far && D.time > 11) || (Math.hypot(P.pos.x - D.x, P.pos.z - D.z) < 13 && !P.auto && P.speed < 7))) { void this.arrive(); return; } } if (P.pillion !== n.ch) P.pillion = n.ch; if (P.speed > 2) this.song.start(); if (!g.ui.modal && !g.busy && P.speed > 4 && (this.sayT -= dt) < 0) { this.sayT = 9 + Math.random() * 6; const [w, t] = RIDE[this.line++ % RIDE.length].split(': '); g.ui.murmur(w, t, 2600); } return; }
     if (this.spot) { this.spot.x = n.pos.x; this.spot.z = n.pos.z; } if (this.scene || g.busy || n.ch.rag) { return; } const d = Math.hypot(n.pos.x - P.pos.x, n.pos.z - P.pos.z); n.close = d < 1.5;
     if (P.veh) { if (d < 2.6 && P.speed < 3) { this.board(); return; } if (d < 25 && P.speed < 3) { this.boardT += dt; if (this.boardT > (d < 5 ? 0.8 : 3)) { this.board(); return; } if ((this.t -= dt) < 0) { this.t = 0.4; void n.walkTo(P.pos.x, P.pos.z, 3.4); } return; } if (d > 26 && this.left < g.e.time) { this.left = g.e.time + 20; g.ui.toast('Ira: Mujhe chhod ke kahan? Wapas aao!', 'bad'); } if (d > 160) { g.ui.toast('Ira ghar chali gayi. Phone karke mana lo.', 'bad', 3600); g.gain({ ira: -2 }, false); this.drop(); } return; }
     this.boardT = 0; this.apart = Math.abs(P.pos.y - n.pos.y) > 2 ? this.apart + dt : 0; if (d > 34 || this.apart > 1.6) { this.apart = 0; n.at(P.pos.x - Math.sin(P.yaw) * 1.3, P.pos.z - Math.cos(P.yaw) * 1.3, P.yaw); n.pos.y = P.pos.y; return; }
     if (P.speed > 0.6 && !g.ui.modal && (this.sayT -= dt) < 0) { this.sayT = 11 + Math.random() * 7; const [w, t] = WALK[this.line++ % WALK.length].split(': '); g.ui.murmur(w, t, 2400); }
+    if (this.canHold()) { this.hands.start(n); return; }
     if ((this.t -= dt) < 0) { this.t = 0.25; if (d > 2.3) { const s = V(Math.cos(P.yaw), 0, -Math.sin(P.yaw)).multiplyScalar(0.9), v = P.speed; void n.walkTo(P.pos.x + s.x, P.pos.z + s.z, d > 7 ? 5.8 : v > 3 ? 5.2 : v > 0.5 ? Math.max(1.7, v * 1.05) : 1.7); } else if (d < 1.7 || P.speed < 0.2) { n.goal = null; n.do(this.smokes ? 'sutta' : 'poise', P.pos); n.ch.look = P.ch.joint('head', V()); } }
   }
   private async come() {
@@ -144,7 +148,7 @@ export class Love {
   /** She gets off beside the vehicle. */
   off() { const { g } = this, n = this.n; if (this.state !== 'ride' || !n) return; const P = g.P; P.pillion = null; n.ch.hold = { w: 0 }; n.ch.obj.visible = true; g.people.cast.push(n); n.close = true; n.at(P.pos.x - Math.cos(P.yaw) * 1.4, P.pos.z + Math.sin(P.yaw) * 1.4, P.yaw).do('poise', P.pos); this.state = 'with'; this.dest = null; this.song.stop(); }
   scared(v: number) { if (this.state !== 'ride') return; this.g.shout({ pos: this.g.P.pos }, v > 14 ? 'PAGAL HO KYA!' : pick(['Aaah! Dheere!', 'Dekh ke chalao na!', 'Meri jaan le loge!'])); }
-  async bye() { const { g } = this, n = this.n!; await g.talk([pick(['Ira[flirt]: Kal phir? Same gate, same tum.', 'Ira[flirt]: Ghar pahunch ke message karna. Seen mat karna.']), 'Arpit: Pakka. Padhai ki kasam nahi, tumhari kasam.'], [n], { flow: true }); g.gain({ ira: 1 }); this.offSpot?.(); this.offSpot = undefined; this.spot = null; this.smokes = false; g.P.pillion = null; this.state = 'down'; const o = g.out(this.door, 0.6), d = Math.hypot(n.pos.x - o.x, n.pos.z - o.z); if (d < 60) n.route(o.x, o.z, 1.6); else n.walkTo(n.pos.x + 12, n.pos.z + 12, 1.6); n.gone = d < 60 ? Math.min(30, d / 1.5 + 1) : 8; this.n = null; this.state = 'home'; this.cig.visible = false; }
+  async bye() { this.hands.off(); const { g } = this, n = this.n!; await g.talk([pick(['Ira[flirt]: Kal phir? Same gate, same tum.', 'Ira[flirt]: Ghar pahunch ke message karna. Seen mat karna.']), 'Arpit: Pakka. Padhai ki kasam nahi, tumhari kasam.'], [n], { flow: true }); g.gain({ ira: 1 }); this.offSpot?.(); this.offSpot = undefined; this.spot = null; this.smokes = false; g.P.pillion = null; this.state = 'down'; const o = g.out(this.door, 0.6), d = Math.hypot(n.pos.x - o.x, n.pos.z - o.z); if (d < 60) n.route(o.x, o.z, 1.6); else n.walkTo(n.pos.x + 12, n.pos.z + 12, 1.6); n.gone = d < 60 ? Math.min(30, d / 1.5 + 1) : 8; this.n = null; this.state = 'home'; this.cig.visible = false; }
   /** She leaves at once: story tasks and lost rides. */
-  drop() { this.dest = null; this.song.stop(); this.offSpot?.(); this.offSpot = undefined; this.spot = null; this.smokes = false; this.cig.visible = false; const n = this.n; this.n = null; this.state = 'home'; if (n) { if (this.g.P.pillion === n.ch) this.g.P.pillion = null; this.g.people.drop(n); } }
+  drop() { this.hands.off(); this.dest = null; this.song.stop(); this.offSpot?.(); this.offSpot = undefined; this.spot = null; this.smokes = false; this.cig.visible = false; const n = this.n; this.n = null; this.state = 'home'; if (n) { if (this.g.P.pillion === n.ch) this.g.P.pillion = null; this.g.people.drop(n); } }
 }
