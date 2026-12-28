@@ -31,5 +31,7 @@ export function tapri(e: Engine, x: number, z: number, ry: number) {
   const tree = Props.tree(4, 8.5), tp = W(1.2, 0, -3.2); for (const [gg, m] of [[tree.bark, 'bark'], [tree.leaf, 'leaf']] as const) { const k = new THREE.Mesh(gg, e.city.mats[m]); k.position.set(tp.x, 0, tp.z); k.castShadow = k.receiveShadow = true; e.scene.add(k); } e.city.addCircle(tp.x, tp.z, 0.45);
   // solid outline
   for (const [a, b2, c2] of [[-1.0, 0.1, 0.5], [0, 0.1, 0.5], [1.0, 0.1, 0.5], [-1.1, -0.9, 0.4], [1.1, -0.9, 0.4], [0, -1.1, 0.4], [-0.9, 2.2, 0.22], [-0.3, 2.2, 0.22], [0.3, 2.2, 0.22], [-1.75, -0.3, 0.18]]) { const q2 = W(a, 0, b2); e.city.addCircle(q2.x, q2.z, c2); }
-  return { g, W, pot: W(-0.75, 1.22, 0.09), light: pl, ry };
+  /** The bulbs are plain coloured glass by day and only glow after dark. */
+  const glow = (n: number) => { const k = 0.045 + 0.955 * n; (fl.material as THREE.MeshBasicMaterial).color.setScalar(k); (bulb.material as THREE.MeshBasicMaterial).color.setRGB(16 * (0.05 + 0.95 * n), 9.5 * (0.07 + 0.93 * n), 4 * (0.14 + 0.86 * n)); pl.intensity = 0.7 + 3.3 * n; };
+  return { g, W, glow, pot: W(-0.75, 1.22, 0.09), light: pl, ry };
 }

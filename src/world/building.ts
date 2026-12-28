@@ -17,6 +17,7 @@ export function building(b: Bld, far: Bufs, near: Bufs, lamps: Lamp[]) {
   const R = rng(b.id + 11), n = b.pts.length / 2, col = PAINT[Math.floor(R() * PAINT.length)], tr = TRIM[Math.floor(R() * TRIM.length)], unpainted = b.kind === 'house' && R() < 0.12;
   const coach = b.kind === 'coaching', host = b.kind === 'hostel' || b.kind === 'hotel', G = b.kind === 'hospital' ? 3.8 : coach ? 4 : 3.3, H = b.h, body = coach ? (R() < 0.55 ? hex('#e9ebe8') : col) : col;
   const wallB = unpainted ? far.brick : far.wall; const wc = unpainted ? [0.85, 0.8, 0.78] : body; const band = R() < 0.45, plinth = 0.45;
+  const S2 = rng(b.id + 7351);
   const streets: number[] = [];
   for (let e = 0; e < n; e++) {
     const x0 = b.pts[e * 2], z0 = b.pts[e * 2 + 1], x1 = b.pts[((e + 1) % n) * 2], z1 = b.pts[((e + 1) % n) * 2 + 1], L = Math.hypot(x1 - x0, z1 - z0); if (L < 0.3) continue;
@@ -27,8 +28,7 @@ export function building(b: Bld, far: Bufs, near: Bufs, lamps: Lamp[]) {
     if (st !== 1 || b.kind === 'shed' || L < 2.4) {
       wall(0, L, 0, H);
       const paint = st === 0 && b.kind !== 'shed' && L > 5.5 && R() < 0.42; if (paint) { const w = Math.min(L * 0.72, 6.4), x = L * (0.3 + R() * 0.4), y = 0.55 + R() * 0.3, x0 = Math.max(0.3, Math.min(L - w - 0.3, x - w / 2)), i = Math.floor(R() * 8), u = (i % 2) / 2, v = 1 - ((i >> 1) + 1) / 4; far.ad.quad(P(x0, y, 0.02), P(x0 + w, y, 0.02), P(x0 + w, y + w / 2, 0.02), P(x0, y + w / 2, 0.02), [u + 0.002, v + 0.002, u + 0.498, v + 0.248]); }
-      if (st === 0 && b.kind !== 'shed' && L > 3) for (let k = paint ? 1 : 0; k < b.floors; k++) { const m = Math.floor(L / 4); for (let q = 0; q < m; q++) if (R() < 0.55) { const x = ((q + 0.5) * L) / m, y = (k ? G + (k - 1) * FH : 0) + 1.1, c = cellW(R, 0.22); (k < 6 ? near : near).win.quad(P(x - 0.45, y, 0.03), P(x + 0.45, y, 0.03), P(x + 0.45, y + 1.1, 0.03), P(x - 0.45, y + 1.1, 0.03), c); near.wall.box(o, r, f, x - 0.6, x + 0.6, y + 1.15, y + 1.22, 0, 0.35, WHITE); } }
-      if (st === 0 && R() < 0.5) near.flat.tube(P(L * 0.12, 0, 0.09), P(L * 0.12, H, 0.09), 0.055, hex('#8b8a80'), 5);
+      if (st === 0 && b.kind !== 'shed' && L > 1.6) sideWall(b, L, H, G, paint, P, o, r, f, wc, tr, far, near, unpainted);
       continue;
     }
     // ---------- street front
@@ -82,11 +82,11 @@ export function building(b: Bld, far: Bufs, near: Bufs, lamps: Lamp[]) {
         const a = q * bw, m = a + bw / 2, on = 0.3, c = cellW(R, on);
         if (style === 'gallery') { // door and window behind a shared balcony
           const dc = cell(R() < 0.25 ? 11 : 3); far.win.quad(P(m - 1.1, y + 0.08, 0.02), P(m - 0.25, y + 0.08, 0.02), P(m - 0.25, y + 2.2, 0.02), P(m - 1.1, y + 2.2, 0.02), dc); far.win.quad(P(m + 0.05, y + 0.95, 0.02), P(m + 1.05, y + 0.95, 0.02), P(m + 1.05, y + 2.2, 0.02), P(m + 0.05, y + 2.2, 0.02), c);
-          if (R() < 0.35) laundry(P, near, m - 1, m + 1, y + 1.75, ledge - 0.12, R); if (R() < 0.25) near.flat.box(o, r, f, m + 0.1, m + 0.8, y + 0.1, y + 0.75, 0.05, 0.55, hex('#cfd3cc'));
+          if (R() < 0.35) laundry(P, near, m - 1, m + 1, y + 1.75, ledge - 0.12, R); if (R() < 0.25) near.flat.box(o, r, f, m + 0.1, m + 0.8, y + 0.1, y + 0.75, 0.05, 0.55, hex('#cfd3cc')); if (S2() < 0.2) net(P, near, a + 0.06, a + bw - 0.06, y + 1, y + FH - 0.1, ledge - 0.05);
         } else {
           const balc = style === 'bays' ? q % 2 === 0 : R() < 0.3, w = Math.min(0.8, bw * 0.32);
-          if (balc) { far.win.quad(P(m - w, y + 0.08, 0.02), P(m + w * 0.3, y + 0.08, 0.02), P(m + w * 0.3, y + 2.25, 0.02), P(m - w, y + 2.25, 0.02), cell(R() < 0.3 ? 14 : 6)); near.wall.box(o, r, f, a + 0.1, a + bw - 0.1, y - 0.12, y + 0.02, 0, 0.95, GREY); railing(P, near, solid ? near.wall : null, a + 0.12, a + bw - 0.12, y + 0.02, 0.93, rail, tr, o, r, f); if (R() < 0.45) laundry(P, near, a + 0.3, a + bw - 0.3, y + 1.8, 0.85, R); }
-          else { far.win.quad(P(m - w, y + 0.95, 0.03), P(m + w, y + 0.95, 0.03), P(m + w, y + 2.3, 0.03), P(m - w, y + 2.3, 0.03), c); near.wall.box(o, r, f, m - w - 0.18, m + w + 0.18, y + 2.36, y + 2.45, 0, 0.5, WHITE); near.wall.box(o, r, f, m - w - 0.08, m + w + 0.08, y + 0.86, y + 0.95, 0, 0.12, tr);
+          if (balc) { far.win.quad(P(m - w, y + 0.08, 0.02), P(m + w * 0.3, y + 0.08, 0.02), P(m + w * 0.3, y + 2.25, 0.02), P(m - w, y + 2.25, 0.02), cell(R() < 0.3 ? 14 : 6)); near.wall.box(o, r, f, a + 0.1, a + bw - 0.1, y - 0.12, y + 0.02, 0, 0.95, GREY); railing(P, near, solid ? near.wall : null, a + 0.12, a + bw - 0.12, y + 0.02, 0.93, rail, tr, o, r, f); if (R() < 0.45) laundry(P, near, a + 0.3, a + bw - 0.3, y + 1.8, 0.85, R); if (S2() < 0.28) net(P, near, a + 0.12, a + bw - 0.12, y + 0.97, y + FH - 0.12, 0.88); }
+          else { if (S2() < 0.35) drip(P, unpainted ? near.brick : near.wall, m - w - 0.1 + S2() * w, y + 0.86, 0.12 + S2() * 0.3, 0.7 + S2() * 1.2, wc); far.win.quad(P(m - w, y + 0.95, 0.03), P(m + w, y + 0.95, 0.03), P(m + w, y + 2.3, 0.03), P(m - w, y + 2.3, 0.03), c); near.wall.box(o, r, f, m - w - 0.18, m + w + 0.18, y + 2.36, y + 2.45, 0, 0.5, WHITE); near.wall.box(o, r, f, m - w - 0.08, m + w + 0.08, y + 0.86, y + 0.95, 0, 0.12, tr);
             const t = R(); if (t < 0.22) ac(near, o, r, f, m - 0.4, y + 0.1, R); else if (t < 0.42) cooler(near, o, r, f, m - 0.42, y + 0.9); }
         }
       }
@@ -112,6 +112,41 @@ export function building(b: Bld, far: Bufs, near: Bufs, lamps: Lamp[]) {
     for (let k = 0; k < (host ? 3 : 1); k++) { const tx = b.cx + r[0] * (-0.7 + k * 1.3) , tz = b.cz + r[1] * (-0.7 + k * 1.3); far.flat.cyl(tx, H + 2.5, H + 3.7, tz, 0.55, 0.55, 10, k === 1 ? hex('#1a4d8c') : TANK, false); far.flat.cyl(tx, H + 3.7, H + 3.95, tz, 0.55, 0.16, 10, k === 1 ? hex('#1a4d8c') : TANK); } }
   if (R() < 0.35) near.flat.tube([rx, H, rz], [rx, H + 2.6, rz], 0.025, GREY, 4);
   if (R() < 0.5) { near.flat.cyl(rx + 1, H + 0.3, H + 0.34, rz, 0.02, 0.38, 10, hex('#c9c9c4')); }
+}
+
+/** Rain streak: dark where the water starts, fading into the paint below. */
+function drip(P: (x: number, y: number, z?: number) => number[], bu: Buf, x: number, y: number, w: number, h: number, wc: number[], k = 0.62) {
+  bu.quad(P(x, y - h, 0.012), P(x + w, y - h, 0.012), P(x + w, y, 0.012), P(x, y, 0.012), [x * 0.33, (y - h) * 0.33, (x + w) * 0.33, y * 0.33], wc); const n = bu.c.length; for (let q = 6; q > 0; q--) bu.c[n - q] *= k;
+}
+/** Pigeon net from the railing up to the slab above. */
+function net(P: (x: number, y: number, z?: number) => number[], nb: Bufs, x0: number, x1: number, y0: number, y1: number, z: number) {
+  const c = [0.09, 0.2, 0.12]; for (const x of [x0, (x0 + x1) / 2, x1]) strand(P, nb, x, y0, x, y1, z, 0.022, DARK); for (let y = y0 + 0.28; y < y1; y += 0.28) strand(P, nb, x0, y, x1, y, z, 0.007, c); const n = Math.round((x1 - x0) / 0.3); for (let i = 1; i < n; i++) { const x = x0 + ((x1 - x0) * i) / n; strand(P, nb, x, y0, x, y1, z, 0.007, c); }
+}
+/** Flat strip seen from the street, a third of the cost of a tube. */
+function strand(P: (x: number, y: number, z?: number) => number[], nb: Bufs, xa: number, ya: number, xb: number, yb: number, z: number, w: number, c: number[]) {
+  if (Math.abs(yb - ya) > Math.abs(xb - xa)) nb.flat.quad(P(xa - w / 2, ya, z), P(xa + w / 2, ya, z), P(xb + w / 2, yb, z), P(xb - w / 2, yb, z), [0, 0, 1, 1], c); else nb.flat.quad(P(xa, ya - w / 2, z), P(xb, yb - w / 2, z), P(xb, yb + w / 2, z), P(xa, ya + w / 2, z), [0, 0, 1, 1], c);
+}
+/** The sides and backs that face open ground: small windows, bathroom vents, balconies, coolers, pipes, cables, damp and hoardings. */
+function sideWall(b: Bld, L: number, H: number, G: number, paint: boolean, P: (x: number, y: number, z?: number) => number[], o: number[], r: number[], f: number[], wc: number[], tr: number[], far: Bufs, near: Bufs, raw: boolean) {
+  const skin = raw ? near.brick : near.wall;
+  const S = rng(b.id * 7 + Math.round(L * 10) + Math.round(o[0]) * 3 + Math.round(o[2])), m = Math.max(1, Math.round(L / 2.6)), bw = L / m, big = b.floors > 2 && L > 6.5 && S() < 0.38, bk = big ? 1 + Math.floor(S() * Math.max(1, b.floors - 3)) : -9, balcony = b.floors > 1 && L > 5 && S() < 0.6 ? Math.floor(S() * m) : -1, rail = Math.floor(S() * 8), vent = Math.floor(S() * m);
+  // damp rising from the ground, and a painted dado
+  { const y = 0.9 + S() * 0.9, bu = raw ? far.brick : far.wall; bu.quad(P(0, 0, 0.008), P(L, 0, 0.008), P(L, y, 0.008), P(0, y, 0.008), [0, 0, L * 0.33, y * 0.33], wc); const n = bu.c.length; for (let q = 12; q > 6; q--) bu.c[n - q] *= 0.56; }
+  if (big) { const w = Math.min(L * 0.8, 8.5), h = w / 2, y = G + (bk - 1) * FH + 0.5, x = (L - w) / 2, k = Math.floor(S() * 8); if (y + h < H + 0.6) { far.banner.quad(P(x, y, 0.16), P(x + w, y, 0.16), P(x + w, y + h, 0.16), P(x, y + h, 0.16), [(k % 4) / 4, 1 - ((k >> 2) + 1) / 2, ((k % 4) + 1) / 4, 1 - (k >> 2) / 2]); near.flat.box(o, r, f, x - 0.05, x + w + 0.05, y - 0.05, y + h + 0.05, 0.03, 0.15, DARK, 1, 4 | 8 | 16 | 32); } else drip(P, skin, L * 0.3, H, 0.8, 2.2, wc); }
+  const y0 = G + (bk - 1) * FH, y1 = y0 + 0.5 + Math.min(L * 0.8, 8.5) / 2;
+  for (let k = 0; k < b.floors; k++) { const y = k ? G + (k - 1) * FH : 0;
+    if (k) near.wall.box(o, r, f, 0, L, y - 0.08, y + 0.03, 0, 0.05, wc.map((v) => v * 0.8), 0.33, 1 | 16 | 32);
+    for (let q = 0; q < m; q++) { const x = (q + 0.5) * bw, t = S(), u = S(); if (big && y + 2.4 > y0 + 0.4 && y + 0.8 < y1) continue; if (!k && (paint || t < 0.3)) { if (!paint && t < 0.14) { const c = Math.floor(u * 8), w = Math.min(1.3, bw * 0.8); near.banner.quad(P(x - w / 2, 1.1, 0.03), P(x + w / 2, 1.1, 0.03), P(x + w / 2, 1.1 + w / 2, 0.03), P(x - w / 2, 1.1 + w / 2, 0.03), [(c % 4) / 4, 1 - ((c >> 2) + 1) / 2, ((c % 4) + 1) / 4, 1 - (c >> 2) / 2]); } continue; }
+      if (q === balcony && k) { const a = Math.max(0.1, x - 1.3), z = Math.min(L - 0.1, x + 1.3); far.win.quad(P(x - 0.75, y + 0.06, 0.02), P(x + 0.1, y + 0.06, 0.02), P(x + 0.1, y + 2.2, 0.02), P(x - 0.75, y + 2.2, 0.02), cell(u < 0.3 ? 14 : 6)); near.wall.box(o, r, f, a, z, y - 0.12, y + 0.02, 0, 0.95, GREY); railing(P, near, rail > 5 ? near.wall : null, a + 0.02, z - 0.02, y + 0.02, 0.93, rail, tr, o, r, f); if (t < 0.5) net(P, near, a + 0.02, z - 0.02, y + 0.97, y + FH - 0.12, 0.88); if (u < 0.6) laundry(P, near, a + 0.2, z - 0.2, y + 1.85, 0.8, S); continue; }
+      if (q === vent) { near.flat.quad(P(x - 0.28, y + 1.75, 0.02), P(x + 0.28, y + 1.75, 0.02), P(x + 0.28, y + 2.25, 0.02), P(x - 0.28, y + 2.25, 0.02), [0, 0, 1, 1], [0.05, 0.055, 0.06]); for (let g = 0; g < 4; g++) near.flat.box(o, r, f, x - 0.28, x + 0.28, y + 1.78 + g * 0.12, y + 1.82 + g * 0.12, 0.02, 0.05, WHITE, 1, 1 | 16 | 32); near.flat.tube(P(x + 0.1, y + 0.35, 0.07), P(Math.min(L - 0.15, (q + 1) * bw), y + 0.1, 0.07), 0.04, hex('#8b8a80'), 5); drip(P, skin, x - 0.1, y + 0.35, 0.5, 0.9 + u, wc, 0.5); continue; }
+      if (t > 0.9) { drip(P, skin, x - 0.4, y + FH - 0.2, 0.3 + u * 0.5, 1.6, wc); continue; }
+      const w = 0.42 + (u < 0.4 ? 0.22 : 0), h = 1.2, c = cellW(S, 0.22), yy = y + 1; far.win.quad(P(x - w, yy, 0.03), P(x + w, yy, 0.03), P(x + w, yy + h, 0.03), P(x - w, yy + h, 0.03), c); near.wall.box(o, r, f, x - w - 0.16, x + w + 0.16, yy + h + 0.04, yy + h + 0.12, 0, 0.42, WHITE); near.wall.box(o, r, f, x - w - 0.07, x + w + 0.07, yy - 0.08, yy, 0, 0.1, tr); if (u < 0.6) drip(P, skin, x - w + u * 0.5, yy - 0.08, 0.1 + u * 0.4, 0.6 + t, wc);
+      const s = S(); if (k && s < 0.15) ac(near, o, r, f, x - 0.4, y + 0.22, S); else if (k && s < 0.36) cooler(near, o, r, f, x - 0.42, yy - 0.04); else if (s < 0.6) for (let g = -1; g < 2; g += 1) { strand(P, near, x + g * w * 0.7, yy, x + g * w * 0.7, yy + h, 0.07, 0.022, DARK); strand(P, near, x - w, yy + h * (0.5 + g * 0.3), x + w, yy + h * (0.5 + g * 0.3), 0.07, 0.022, DARK); }
+    } }
+  // drain pipes with branches, and cables somebody stapled up
+  for (let q = 0; q < (L > 8 ? 2 : 1); q++) { const x = q ? L - 0.25 : 0.22, c = q ? hex('#6f6a5d') : hex('#a19e92'); near.flat.tube(P(x, 0, 0.09), P(x, H + 0.3, 0.09), 0.055, c, 5); for (let k = 1; k < b.floors; k++) near.flat.box(o, r, f, x - 0.08, x + 0.08, G + (k - 1) * FH + 0.4, G + (k - 1) * FH + 0.48, 0, 0.16, c); drip(P, skin, Math.max(0.02, x - 0.2), H, 0.4, 1.5 + S() * 3, wc, 0.55); }
+  if (L > 3.5) for (let q = 0; q < 2; q++) { const ya = 2.8 + S() * Math.max(1, H - 4), yb = ya + (S() - 0.5) * 1.2; let p: number[] | null = null; for (let k = 0; k <= 6; k++) { const t = k / 6, c = [0.1 + t * (L - 0.2), ya + (yb - ya) * t - Math.sin(t * Math.PI) * (0.15 + 0.35 * q)]; if (p) strand(P, near, p[0], p[1], c[0], c[1], 0.05, 0.022, DARK); p = c; } }
+  for (let q = 0; q < L / 4; q++) drip(P, skin, S() * (L - 0.9), H, 0.2 + S() * 0.6, 0.8 + S() * 2.4, wc, 0.6);
 }
 
 const cell = (i: number) => { const c = i % 4, r = i >> 2; return [c / 4 + 0.003, 1 - (r + 1) / 4 + 0.003, (c + 1) / 4 - 0.003, 1 - r / 4 - 0.003]; };
