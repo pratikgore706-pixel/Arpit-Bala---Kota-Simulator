@@ -8,7 +8,7 @@ type Saved = { step: number; bad: number; at: number; gpu: string };
 /** Watches the real time between frames. On Auto it moves to a lighter picture when the game runs slowly, and remembers what fitted this computer. */
 export class Pace {
   step = 0; fps = 0; low = 0; cpu = 0; gpu = ''; soft = false; auto = true; capped = false;
-  private bad = -1; private top = 0; private ms: number[] = []; private wait = 0; private good = 0; private was: { step: number; ms: number }[] = []; private last: number[] = []; private box?: HTMLElement; private boxT = 0;
+  private bad = -1; private top = 0; private ms: number[] = []; private wait = 0; private good = 0; /** smooth seconds needed before a step that was too slow gets another chance */ private retry = 100; private second = false; private was: { step: number; ms: number }[] = []; private last: number[] = []; private box?: HTMLElement; private boxT = 0;
   constructor(private e: Engine) {
     const gl = e.r.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); const raw = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)), part = raw.replace(/^ANGLE \((.*)\)$/, '$1').split(', ');
     this.gpu = (part[1] ?? part[0]).replace(/\(0x[0-9A-Fa-f]+\)/, '').replace(/ ?(Direct3D|OpenGL|D3D).*$/, '').trim(); this.soft = /swiftshader|basic render|llvmpipe|software/i.test(raw);
@@ -33,9 +33,9 @@ export class Pace {
     if (t > SLOW && this.step < STEPS.length - 1) {
       // a screen or battery saver that holds the game at 30 looks slow but gains nothing from a plainer picture
       this.was.push({ step: this.step, ms: t }); const f = this.was[0]; if (this.was.length > 4 && t > f.ms * 0.93 && Math.abs(t - 33.3) < 1.5) { this.capped = true; this.bad = -1; this.go(f.step); return true; }
-      this.bad = Math.max(this.bad, this.step); this.go(this.step + (t > 90 ? 4 : t > 50 ? 3 : t > 33.9 ? 2 : 1)); return true;
+      if (this.second) { this.second = false; this.retry *= 3; } this.bad = Math.max(this.bad, this.step); this.go(this.step + (t > 90 ? 4 : t > 50 ? 3 : t > 33.9 ? 2 : 1)); return true;
     }
-    if (t < SMOOTH) { if (++this.good > 25 && this.step > this.top && this.step - 1 > this.bad) { this.go(this.step - 1); return true; } } else this.good = 0;
+    if (t < SMOOTH) { if (++this.good > (this.step - 1 > this.bad ? 25 : this.retry) && this.step > this.top) { if (this.step - 1 <= this.bad) { this.bad = this.step - 2; this.second = true; } this.go(this.step - 1); return true; } } else this.good = 0;
     if (t < SLOW) this.was = []; return false;
   }
   /** The small frame rate line in the corner, made to be read from a screenshot. */
