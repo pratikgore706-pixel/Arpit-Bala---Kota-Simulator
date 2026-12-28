@@ -12,7 +12,13 @@ type Fn = (p: Pose, c: Ctx) => void;
 const breathe: Fn = (p, { t, seed }) => { p.cp += 0.015 * S(t * 1.7 + seed); p.hy -= 0.004 * (1 + S(t * 1.7 + seed)); p.np += 0.02 * S(t * 0.9 + seed); p.ny += 0.12 * S(t * 0.37 + seed * 3) * ss(0.2, 0.9, S(t * 0.21 + seed)); };
 
 export const POSES: Record<string, Fn> = {
-  idle: (p, c) => { breathe(p, c); const w = S(c.t * 0.33 + c.seed); p.hx = 0.022 * w; p.hr = -0.025 * w; p.cr = 0.02 * w; p.hly += 0.01 * S(c.t * 1.7); },
+  idle: (p, c) => { breathe(p, c); p.flx -= 0.05; p.frx += 0.05; const w = S(c.t * 0.33 + c.seed); p.hx = 0.022 * w; p.hr = -0.025 * w; p.cr = 0.02 * w; p.hly += 0.01 * S(c.t * 1.7); },
+  /** Ira at ease: weight on one hip, a hand on the waist */
+  poise: (p, c) => { breathe(p, c); const w = S(c.t * 0.3 + c.seed); p.flx = -0.075; p.frx = 0.06; p.frz = 0.07; p.krx = 0.05; p.hx = 0.05 + 0.008 * w; p.hr = -0.085; p.cr = 0.06; p.hyaw = 0.12; p.cy = -0.06; p.nr = 0.07; p.hlx = 0.36; p.hly = -0.6; p.hlz = -0.02; p.elx = 1; p.ely = 0.05; p.elz = -0.35; p.wlr = 0.5; p.hrx = -0.07; p.hry = -0.95; p.hrz = 0.07; p.smile = 0.4 + 0.15 * w; },
+  hugM: (p, c) => { breathe(p, c); const w = S(c.t * 0.9); p.cp = 0.12; p.hx = 0.05; p.nr = -0.16; p.ny = 0.28; p.np = 0.24; p.smile = 0.5; p.blink = 1; p.cr = 0.02 * w; p.hr = -0.012 * w; },
+  hugF: (p, c) => { breathe(p, c); const w = S(c.t * 0.9); p.flx = -0.08; p.frx = 0.07; p.cp = 0.05; p.hx = 0.05; p.nr = -0.2; p.ny = 0.35; p.np = 0.02; p.smile = 0.6; p.blink = 1; p.cr = -0.02 * w; },
+  kissM: (p, c) => { const m = ss(0.5, 1.7, c.a); breathe(p, c); p.cp = 0.05 + 0.1 * m; p.nr = 0.2 * m; p.np = 0.1 + 0.2 * m; p.ny = 0; p.pucker = 0.6 * m; p.blink = m; p.hx = 0; },
+  kissF: (p, c) => { const m = ss(0.5, 1.7, c.a); breathe(p, c); p.flx = -0.08; p.frx = 0.07; p.hy += 0.025 * m; p.cp = 0.02 + 0.03 * m; p.nr = 0.2 * m; p.np = -0.12 - 0.14 * m; p.ny = 0; p.pucker = 0.6 * m; p.blink = m; p.smile = 0.25 * (1 - m); },
   walk: (p, c) => { gait(p, c, false); }, run: (p, c) => { gait(p, c, true); },
   sutta: (p, c) => { breathe(p, c); p.hx = -0.03; p.hr = 0.03; p.hrx = 0.18; p.hry = 0.0; p.hrz = 0.5; p.erx = -0.9; p.ery = -0.6; p.erz = 0; p.cr2 = 0.3; const u = (c.t * 0.16 + c.seed) % 1, m = ss(0.1, 0.2, u) * (1 - ss(0.42, 0.52, u)); drag(p, m); p.open = 0.25 * ss(0.5, 0.56, u) * (1 - ss(0.72, 0.8, u)); p.np -= 0.12 * ss(0.5, 0.6, u) * (1 - ss(0.75, 0.9, u)); },
   /** the lighting ritual: a = 0 cig in mouth, .33 shield, .66 flame, 1 first drag */
