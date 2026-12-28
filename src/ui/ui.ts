@@ -1,5 +1,5 @@
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
-export const h = <T extends HTMLElement = HTMLElement>(html: string): T => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild as T; };
+export const h = <T extends HTMLElement = HTMLElement>(html: string): T => { const t = document.createElement('template'); t.innerHTML = html.trim(); const e = t.content.firstElementChild as T; e.remove(); return e; };
 export type Opt = { t: string; s?: string; off?: boolean };
 const NAMES: Record<string, string> = { josh: 'JOSH', saans: 'SAANS', dimaag: 'DIMAAG', izzat: 'IZZAT' };
 
