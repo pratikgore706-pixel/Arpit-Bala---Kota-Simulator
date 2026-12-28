@@ -82,9 +82,9 @@ export function lit<T extends THREE.Material>(m: T, o: LitOpts = {}): T {
       { vec3 c0=diffuseColor.rgb; float k=smoothstep(.90,.97,dot(normalize(c0+1e-4),normalize(tA))); float l=dot(c0,vec3(.3,.5,.2))/dot(tA,vec3(.3,.5,.2)); diffuseColor.rgb=mix(c0,tB*l,k); }`); }
     if (o.grime) f = f.replace('#include <color_fragment>', `#include <color_fragment>
       { vec3 an=abs(normalize(cross(dFdx(vWP),dFdy(vWP)))); float along=an.x>an.z?vWP.z:vWP.x;
-        float st=texture2D(noiseT,vec2(along*.037+vWP.y*.004,vWP.y*.012)).a*.75+texture2D(noiseT,vec2(along*.013,vWP.y*.03)).r*.25; float bl=texture2D(noiseT,vec2(along,vWP.y)*.045).r; float fi=texture2D(noiseT,vec2(along,vWP.y)*.31).g;
+        float st=texture2D(noiseT,vec2(along*.13+vWP.y*.006,vWP.y*.02)).a*.75+texture2D(noiseT,vec2(along*.013,vWP.y*.03)).r*.25; float bl=texture2D(noiseT,vec2(along,vWP.y)*.045).r; float fi=texture2D(noiseT,vec2(along,vWP.y)*.31).g;
         float vert=1.-smoothstep(.5,.9,an.y);
-        float g=smoothstep(.48,.72,st)*.34+smoothstep(.5,.72,bl)*.30+(fi-.5)*.12;
+        float g=smoothstep(.50,.74,st)*.26+smoothstep(.5,.72,bl)*.20+(fi-.5)*.12;
         float low=exp(-max(vWP.y,0.)*1.5)*(.35+.5*bl);
         diffuseColor.rgb*=1.-${o.grime.toFixed(2)}*vert*clamp(g+low,0.,.85);
         diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.05,.97,.84),.5*bl); }`);

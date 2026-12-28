@@ -12,9 +12,11 @@ const Q = { low: { dpr: 0.8, msaa: 0, ao: false, refl: 0, shadow: 1024, range: 1
 export class Engine {
   r: THREE.WebGLRenderer; scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(58, 1, 0.08, 1200); grid!: LightGrid; post!: Post; sky!: Sky; city = new City(); quality: Quality = 'high'; time = 0; extra: Lamp[] = []; /** lamps of the landmark the player is at */ far: Lamp[] = []; mirrorY = 0.02; water = false;
   private refl?: THREE.WebGLRenderTarget; private rcam = new THREE.PerspectiveCamera(); private tl = new THREE.TextureLoader(); spot = new THREE.SpotLight(0xffaa66, 0, 26, 1.12, 0.5, 1.6); private spotLamp: Lamp | null = null; private aniso = 4; dprScale = 1; touch = false; hideInRefl: THREE.Object3D[] = [];
+  /** soft light beside the camera in close-ups, so faces read against the street */
+  key = new THREE.PointLight(0xffd2a0, 0, 4.5, 1.6);
   constructor(canvas: HTMLCanvasElement) {
     this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false }); this.r.outputColorSpace = THREE.LinearSRGBColorSpace; this.r.shadowMap.enabled = true; this.r.shadowMap.type = THREE.PCFShadowMap; this.r.info.autoReset = false; this.aniso = Math.min(8, this.r.capabilities.getMaxAnisotropy());
-    G.noise.value = makeNoise(); this.grid = new LightGrid(); this.post = new Post(this.r); this.sky = new Sky(this.r, this.scene); this.spot.castShadow = true; this.spot.shadow.mapSize.set(1024, 1024); this.spot.shadow.bias = -0.002; this.spot.shadow.normalBias = 0.03; this.spot.shadow.camera.near = 0.3; this.scene.add(this.spot, this.spot.target);
+    this.key.position.set(0, -50, 0); this.scene.add(this.key); G.noise.value = makeNoise(); this.grid = new LightGrid(); this.post = new Post(this.r); this.sky = new Sky(this.r, this.scene); this.spot.castShadow = true; this.spot.shadow.mapSize.set(1024, 1024); this.spot.shadow.bias = -0.002; this.spot.shadow.normalBias = 0.03; this.spot.shadow.camera.near = 0.3; this.scene.add(this.spot, this.spot.target);
   }
   tex = (n: string, rep = true, srgb = true) => { const t = this.tl.load(`tex/${n}.webp`); if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = this.aniso; return t; };
   async load() { await this.city.load(this.tex); this.scene.add(this.city.root); }
@@ -31,6 +33,11 @@ export class Engine {
     this.cam.updateMatrixWorld(); this.city.cull(this.cam, focus.x, focus.z);
     const mirror = this.refl && (this.water || G.wet.value > 0.1); G.reflOn.value = 0; const sc = r.shadowMap; sc.autoUpdate = true;
     if (mirror) this.mirror(); G.reflOn.value = mirror ? 1 : 0; r.setRenderTarget(this.post.scene); r.clear(); r.render(this.scene, this.cam); this.post.render(this.cam, this.time);
+  }
+  /** Point the close-up light at a face, or turn it off. */
+  keyLight(face: THREE.Vector3 | null, dt: number) {
+    const n = this.sky.night, k = this.key; if (face) { const f = face.clone().sub(this.cam.position), L = f.length(); if (L > 5) face = null; else { f.setY(0).normalize(); k.position.copy(face).addScaledVector(f, -0.95).add(new THREE.Vector3(f.z * 0.85, 0.5, -f.x * 0.85)); k.color.setRGB(1, 0.86 - 0.12 * n, 0.68 - 0.22 * n); } }
+    k.intensity += ((face ? 2.9 - 1.1 * n : 0) - k.intensity) * Math.min(1, dt * 8);
   }
   private mirror() { const c = this.rcam, m = this.cam; m.updateMatrixWorld(); c.copy(m, false); const e = new THREE.Vector3().setFromMatrixPosition(m.matrixWorld), f = new THREE.Vector3(0, 0, -1).applyQuaternion(m.quaternion), u = new THREE.Vector3(0, 1, 0).applyQuaternion(m.quaternion); const y2 = 2 * this.mirrorY; c.position.set(e.x, -e.y + y2, e.z); c.up.set(-u.x, u.y, -u.z); c.up.set(u.x, -u.y, u.z).negate(); c.lookAt(e.x + f.x, -e.y + y2 - f.y, e.z + f.z); c.updateMatrixWorld(); c.projectionMatrix.copy(m.projectionMatrix);
     // clip everything under the ground
