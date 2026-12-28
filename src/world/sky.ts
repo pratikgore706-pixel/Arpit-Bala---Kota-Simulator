@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { G } from '../gfx/shared';
 
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -6,6 +7,7 @@ const mix = (a: number[], b: number[], t: number) => a.map((v, i) => v + (b[i] -
 
 /** Sun, moon, sky dome, fog colour and ambient for any hour. */
 export class Sky {
+  /** set inside a building: no sun, even light, reflections of a room instead of the sky */ room: { hemi: number; env: number; warm: number } | null = null; private roomEnv?: THREE.Texture; private wasRoom = false;
   hour = 2; clouds = 0.55; haze = 1;
   sun = new THREE.DirectionalLight(0xffffff, 1); hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1);
   dome: THREE.Mesh; night = 1; private u: any; get uniforms() { return this.u; } private env?: THREE.WebGLRenderTarget; private pm: THREE.PMREMGenerator; private envHour = -99; private envScene = new THREE.Scene();
@@ -28,6 +30,7 @@ export class Sky {
     const s = this.sun.shadow; this.sun.castShadow = true; s.mapSize.set(2048, 2048); s.bias = -0.0004; s.normalBias = 0.05; const c = s.camera; c.left = c.bottom = -45; c.right = c.top = 45; c.near = 1; c.far = 220;
   }
   update(target: THREE.Vector3, force = false) {
+    if (this.room) { this.inside(target, this.room); return; } if (this.wasRoom) { this.wasRoom = false; force = true; }
     const H = ((this.hour % 24) + 24) % 24, a = ((H - 6) / 12) * Math.PI, el = Math.sin(a), sd = this.u.sunD.value as THREE.Vector3;
     sd.set(Math.cos(a) * 0.9, el, 0.45).normalize();
     const day = smooth(-0.08, 0.22, el), dusk = smooth(-0.22, 0.02, el) * (1 - smooth(0.12, 0.5, el)); this.night = 1 - smooth(-0.1, 0.12, el); G.night.value = this.night;
@@ -41,5 +44,9 @@ export class Sky {
     this.hemi.color.setRGB(...(mix([0.10, 0.12, 0.2], [0.86, 0.82, 0.78], day) as [number, number, number])); this.hemi.groundColor.setRGB(...(mix([0.045, 0.036, 0.035], [0.80, 0.60, 0.42], day) as [number, number, number])); this.hemi.intensity = 0.55 + 0.35 * day;
     this.dome.position.copy(target);
     if (force || Math.abs(H - this.envHour) > 0.5) { this.envHour = H; const old = this.env; this.env = this.pm.fromScene(this.envScene, 0, 0.1, 10); this.scene.environment = this.env.texture; this.scene.environmentIntensity = 0.55 - 0.33 * day; old?.dispose(); }
+  }  private inside(target: THREE.Vector3, o: { hemi: number; env: number; warm: number }) {
+    this.night = 1; G.night.value = 1; this.sun.intensity = 0; this.sun.position.set(target.x, 100, target.z + 1); this.sun.target.position.set(target.x, 0, target.z); this.sun.target.updateMatrixWorld(); this.dome.position.copy(target); const w = o.warm;
+    this.hemi.color.setRGB(1, 1 - 0.1 * w, 1 - 0.3 * w); this.hemi.groundColor.setRGB(0.95, 0.9 - 0.08 * w, 0.84 - 0.24 * w); this.hemi.intensity = o.hemi; this.u.zen.value.setRGB(0.02, 0.02, 0.03); this.u.hor.value.setRGB(0.04, 0.04, 0.05); this.u.sunC.value.setRGB(0, 0, 0); G.fogColor.value.setRGB(0.3, 0.28, 0.26); G.fogDensity.value = 0.0006;
+    this.roomEnv ??= this.pm.fromScene(new RoomEnvironment(), 0.04).texture; if (this.scene.environment !== this.roomEnv) this.scene.environment = this.roomEnv; this.scene.environmentIntensity = o.env; this.wasRoom = true;
   }
 }

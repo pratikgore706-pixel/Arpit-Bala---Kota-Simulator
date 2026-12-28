@@ -61,7 +61,7 @@ vec3 gridIrr(vec3 p, out vec2 dir){
 }
 `;
 
-export type LitOpts = { grime?: number; ground?: 'road' | 'walk' | 'dirt'; skin?: boolean; windows?: boolean; leaf?: boolean; interior?: boolean; flood?: string; tint?: boolean };
+export type LitOpts = { grime?: number; ground?: 'road' | 'walk' | 'dirt' | 'tile'; skin?: boolean; windows?: boolean; leaf?: boolean; interior?: boolean; flood?: string; tint?: boolean };
 
 /** Adds lamp-grid light, fog, grime and wetness to a standard material. */
 export function lit<T extends THREE.Material>(m: T, o: LitOpts = {}): T {
@@ -88,7 +88,9 @@ export function lit<T extends THREE.Material>(m: T, o: LitOpts = {}): T {
         float low=exp(-max(vWP.y,0.)*1.5)*(.35+.5*bl);
         diffuseColor.rgb*=1.-${o.grime.toFixed(2)}*vert*clamp(g+low,0.,.85);
         diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.05,.97,.84),.5*bl); }`);
-    if (o.ground) {
+    if (o.ground === 'tile') { /* polished floor inside a building */
+      f = f.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nwetM=.34;');
+    } else if (o.ground) {
       f = f.replace('#include <color_fragment>', `#include <color_fragment>
         { float a=texture2D(noiseT,vWP.xz*.021).r, b=texture2D(noiseT,vWP.xz*.083).g, c=texture2D(noiseT,vWP.xz*.0043).r;
           ${o.ground === 'road' ? `diffuseColor.rgb*=.62+.62*a; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.23,.19,.145),.42*smoothstep(.45,.75,b*.6+a*.5));

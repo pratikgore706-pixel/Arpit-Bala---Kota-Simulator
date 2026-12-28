@@ -1,4 +1,5 @@
 import { Buf, hex, rng } from './geo';
+import { cityMall } from './famous';
 import { INTERIOR, SIGN_COLS, SIGN_ROWS, signNamed, signsOf, signLit } from './atlas';
 import { BOARD, NameBuf } from './boards';
 import { mandir } from './mandir';
@@ -24,7 +25,7 @@ export function tint(b: Bld): number[] { const col = PAINT[Math.floor(rng(b.id +
 /** Builds one house, hostel or institute from its footprint. `near` collects detail that is only drawn close by. */
 export function building(b: Bld, far: Bufs, near: Bufs, lamps: Lamp[]) {
   if (b.kind === 'plain') return plain(b, far);
-  if (b.kind === 'temple') return mandir(b, far, near, lamps);
+  if (b.kind === 'temple') return mandir(b, far, near, lamps); if (b.name === 'CITY MALL') return cityMall(b, far, near, lamps);
   const names = far.name as NameBuf, sheet = (s: number) => (s >= BOARD ? names : far.sign), uvOf = (s: number) => { if (s >= BOARD) return names.uv(s); const c = s % SIGN_COLS, q = Math.floor(s / SIGN_COLS); return [c / SIGN_COLS, 1 - (q + 1) / SIGN_ROWS, (c + 1) / SIGN_COLS, 1 - q / SIGN_ROWS]; }, shine = (s: number) => s >= BOARD || signLit(s);
   const R = rng(b.id + 11), n = b.pts.length / 2, col = PAINT[Math.floor(R() * PAINT.length)]; let tr = TRIM[Math.floor(R() * TRIM.length)]; const unpainted = b.kind === 'house' && R() < 0.12;
   const coach = b.kind === 'coaching', host = b.kind === 'hostel' || b.kind === 'hotel', G = b.kind === 'hospital' ? 3.8 : coach ? 4 : 3.3, H = b.h, own = (b.real || b.story) && b.name && !b.name.startsWith('AILAAN') && signNamed(b.name) < 0 ? names.put(b.sub ?? b.kind, b.name, b.id, b.cx, b.cz) : signNamed(b.name); let modern = host && b.floors > 3 && S0(b.id) < 0.68, acc = b.name?.startsWith('AILAAN') ? hex('#12693a') : b.name === 'CITY MALL' ? hex('#8f1d2c') : ACCENT[Math.floor(S0(b.id + 5) * ACCENT.length)], body = coach ? (own >= 0 ? hex('#eceeea') : R() < 0.75 ? hex('#e2ddd0') : PALE[b.id % PALE.length]) : modern ? PALE[Math.floor(S0(b.id + 9) * PALE.length)] : col;

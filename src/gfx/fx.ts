@@ -14,5 +14,6 @@ export class Smoke {
 }
 export class Rain {
   o: THREE.LineSegments; constructor(scene: THREE.Scene, n = 1700) { const p = new Float32Array(n * 6), e = new Float32Array(n * 2); for (let i = 0; i < n; i++) { const x = Math.random(), y = Math.random(), z = Math.random(); p.set([x, y, z, x, y, z], i * 6); e.set([0, 1], i * 2); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('e', new THREE.BufferAttribute(e, 1)); this.o = new THREE.LineSegments(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { time: G.time, gridA: G.gridA, gridRect: G.gridRect, rain: G.rain, amb: G.fogColor }, vertexShader: `attribute float e; uniform float time; varying vec3 w; varying float f; void main(){ vec3 B=vec3(22.,13.,22.); vec3 q=position*B; q.y-=time*(11.+position.x*4.); q.x+=time*.8; q=mod(q-cameraPosition+B*.5,B)-B*.5+cameraPosition; q.y+=e*.34; q.x-=e*.03; w=q; f=smoothstep(11.,4.,length(q-cameraPosition)); gl_Position=projectionMatrix*viewMatrix*vec4(q,1.); }`, fragmentShader: `uniform sampler2D gridA; uniform vec4 gridRect; uniform float rain; uniform vec3 amb; varying vec3 w; varying float f; void main(){ vec3 l=texture2D(gridA,(w.xz-gridRect.xy)/gridRect.z+.5).rgb; gl_FragColor=vec4((l*.16+amb*.9+.012)*f*rain,1.); }` })); this.o.frustumCulled = false; scene.add(this.o); }
-  update() { this.o.visible = G.rain.value > 0.02; }
+  /** under a roof */ off = false;
+  update() { this.o.visible = G.rain.value > 0.02 && !this.off; }
 }

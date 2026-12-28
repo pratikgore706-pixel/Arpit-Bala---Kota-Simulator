@@ -28,7 +28,7 @@ class Song {
 
 /** Ira, 25: call her, she comes down from her PG, and the two of them spend the evening. Both are grown adults; the game shows hugs and kisses, nothing more. */
 export class Love {
-  n: Npc | null = null; state: 'home' | 'wait' | 'down' | 'with' | 'ride' = 'home'; private spot: any = null; private offSpot?: () => void; private t = 0; private sayT = 6; private line = 0; private left = 0; private song: Song; private cig = makeCig(); private smokes = false; private puff = 0; scene = false; hugging = false; private did = new Set<string>(); private boardT = 0;
+  n: Npc | null = null; state: 'home' | 'wait' | 'down' | 'with' | 'ride' = 'home'; private spot: any = null; private offSpot?: () => void; private t = 0; private sayT = 6; private line = 0; private left = 0; private song: Song; private cig = makeCig(); private smokes = false; private puff = 0; scene = false; hugging = false; private did = new Set<string>(); private boardT = 0; private apart = 0;
   constructor(private g: Game) { this.song = new Song(g); this.cig.visible = false; g.e.scene.add(this.cig); }
   get door() { return this.g.iraDoor; }
   // ---------- phone
@@ -47,7 +47,7 @@ export class Love {
     if (this.state === 'down') return; if (this.state === 'ride') { if (!P.veh) { this.off(); return; } if (P.pillion !== n.ch) P.pillion = n.ch; if (P.speed > 2) this.song.start(); if (!g.ui.modal && !g.busy && P.speed > 4 && (this.sayT -= dt) < 0) { this.sayT = 9 + Math.random() * 6; const [w, t] = RIDE[this.line++ % RIDE.length].split(': '); void g.ui.say(w, t, 2600); } return; }
     if (this.spot) { this.spot.x = n.pos.x; this.spot.z = n.pos.z; } if (this.scene || g.busy || n.ch.rag) { return; } const d = Math.hypot(n.pos.x - P.pos.x, n.pos.z - P.pos.z); n.close = d < 1.5;
     if (P.veh) { if (d < 2.6 && P.speed < 3) { this.board(); return; } if (d < 25 && P.speed < 3) { this.boardT += dt; if (this.boardT > 5) { this.board(); return; } if ((this.t -= dt) < 0) { this.t = 0.4; void n.walkTo(P.pos.x, P.pos.z, 3.4); } return; } if (d > 26 && this.left < g.e.time) { this.left = g.e.time + 20; g.ui.toast('Ira: Mujhe chhod ke kahan? Wapas aao!', 'bad'); } if (d > 160) { g.ui.toast('Ira ghar chali gayi. Phone karke mana lo.', 'bad', 3600); g.gain({ ira: -2 }, false); this.drop(); } return; }
-    this.boardT = 0; if (d > 34) { n.at(P.pos.x - Math.sin(P.yaw) * 1.3, P.pos.z - Math.cos(P.yaw) * 1.3, P.yaw); return; }
+    this.boardT = 0; this.apart = Math.abs(P.pos.y - n.pos.y) > 2 ? this.apart + dt : 0; if (d > 34 || this.apart > 1.6) { this.apart = 0; n.at(P.pos.x - Math.sin(P.yaw) * 1.3, P.pos.z - Math.cos(P.yaw) * 1.3, P.yaw); n.pos.y = P.pos.y; return; }
     if ((this.t -= dt) < 0) { this.t = 0.25; if (d > 2.3) { const s = V(Math.cos(P.yaw), 0, -Math.sin(P.yaw)).multiplyScalar(0.9), v = P.speed; void n.walkTo(P.pos.x + s.x, P.pos.z + s.z, d > 7 ? 5.8 : v > 3 ? 5.2 : v > 0.5 ? Math.max(1.7, v * 1.05) : 1.7); } else if (d < 1.7 || P.speed < 0.2) { n.goal = null; n.do(this.smokes ? 'sutta' : 'poise', P.pos); n.ch.look = P.ch.joint('head', V()); } }
   }
   private async come() {
