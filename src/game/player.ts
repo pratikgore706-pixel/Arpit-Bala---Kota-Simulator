@@ -21,7 +21,7 @@ export class Player {
   kick(a: number) { this.shake = Math.min(1, this.shake + a); }
   private sync() { this.ch.obj.position.copy(this.pos); this.ch.obj.rotation.set(0, this.yaw, 0); }
   update(dt: number) {
-    const I = this.input, c = this.ch, city = this.e.city; if (I.enabled) { this.camYaw -= I.look.x; this.camPitch = Math.max(-0.35, Math.min(1.1, this.camPitch + I.look.y)); this.dist = Math.max(1.7, Math.min(7, this.dist + I.zoom)); }
+    const I = this.input, c = this.ch, city = this.e.city, far = this.pos.distanceTo(this.e.cam.position); c.lod(far); this.pillion?.lod(far); if (I.enabled) { this.camYaw -= I.look.x; this.camPitch = Math.max(-0.35, Math.min(1.1, this.camPitch + I.look.y)); this.dist = Math.max(1.7, Math.min(7, this.dist + I.zoom)); }
     if (c.rag) { this.ragT += dt; c.rag.step(dt); const ce = c.rag.centre(); this.pos.set(ce.x, 0.05, ce.z); c.update(dt); if ((c.rag.still > 0.5 && this.ragT > 1.4) || this.ragT > 5) { this.pos.y = city.height(this.pos.x, this.pos.z); city.collide(this.pos, 0.3); const inv = c.obj.position.clone(); c.stopRagdoll(); this.sync(); const d = inv.sub(this.pos); const root = c.bones['root']; root.position.add(d.applyAxisAngle(new THREE.Vector3(0, 1, 0), -this.yaw)); this.vel.set(0, 0, 0); } this.camera(dt); return; }
     const m = this.frozen ? { x: 0, y: 0 } : I.move(); if (this.veh) this.drive(dt, m); else this.walk(dt, m); this.camera(dt);
   }

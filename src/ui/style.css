@@ -59,3 +59,4 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;pointe
 @media (max-width:760px) and (orientation:portrait){#topb{top:86px;left:calc(8px + var(--sl));right:auto}#todo{top:132px}#prompt{bottom:33%}}
 #todo{background:linear-gradient(90deg,#0b0a12b0,#0b0a1266 75%,#0b0a1200);padding-right:26px}
 .memes{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}.memes button{background:#221f30;color:#fff;border:2px solid transparent;padding:12px 10px;font:400 18px/1.15 var(--cond);text-align:center;min-height:62px}.memes button:hover,.memes button:focus-visible{border-color:var(--hal);color:var(--hal)}
+#fps{position:fixed;left:8px;bottom:8px;z-index:90;pointer-events:none;white-space:pre;font:11px/1.4 var(--mono);color:#c9f7c0;background:rgba(0,0,0,.62);padding:5px 8px;border-radius:4px}#fps.slow{color:#ffb3a3}
