@@ -6,13 +6,16 @@ import { Buf, hex } from './geo';
 const M = (x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz));
 const C: Record<string, number[]> = {}; const c = (h: string) => (C[h] ??= hex(h));
 const BOX = new THREE.BoxGeometry(1, 1, 1), CYL = new THREE.CylinderGeometry(1, 1, 1, 12), CY2 = new THREE.CylinderGeometry(1, 1, 1, 30), SPH = new THREE.SphereGeometry(1, 16, 11);
-const rb = (w: number, h: number, d: number, r: number, s = 1) => new RoundedBoxGeometry(w, h, d, s, r);
-const pipe = (pts: number[][], r: number, seg = 12, rad = 6) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...(p as [number, number, number]))), false, 'catmullrom', 0.12), seg, r, rad);
-const ext = (pts: number[][], depth: number, bevel: number, curve = false) => { const s = curve ? new THREE.Shape(new THREE.SplineCurve(pts.map((p) => new THREE.Vector2(p[0], p[1]))).getPoints(28)) : new THREE.Shape(pts.map((p) => new THREE.Vector2(p[0], p[1]))); const g = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2, curveSegments: 8 }); g.translate(0, 0, -depth / 2); return g; };
+/** While true, the shared parts are made with far fewer triangles, for copies that are only seen from a distance. */
+let low = false;
+export function lowPoly<T>(f: () => T): T { low = true; try { return f(); } finally { low = false; } }
+const rb = (w: number, h: number, d: number, r: number, s = 1): THREE.BufferGeometry => (low ? new THREE.BoxGeometry(w, h, d) : new RoundedBoxGeometry(w, h, d, s, r));
+const pipe = (pts: number[][], r: number, seg = 12, rad = 6) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...(p as [number, number, number]))), false, 'catmullrom', 0.12), low ? Math.max(1, Math.min(5, (pts.length - 1) * 2)) : seg, r, low ? 3 : rad);
+const ext = (pts: number[][], depth: number, bevel: number, curve = false) => { const s = curve ? new THREE.Shape(new THREE.SplineCurve(pts.map((p) => new THREE.Vector2(p[0], p[1]))).getPoints(low ? 11 : 28)) : new THREE.Shape(pts.map((p) => new THREE.Vector2(p[0], p[1]))); const g = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: !low, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2, curveSegments: 8 }); g.translate(0, 0, -depth / 2); return g; };
 
 function wheel(b: Buf, z: number, r: number, spokes: boolean, w = 0.02, y = r, tyre = '#161616', x = 0, hub = '#8d9096') {
-  b.add(new THREE.TorusGeometry(r - w, w, 6, 20), M(x, y, z, 0, Math.PI / 2, 0), c(tyre)); b.add(new THREE.TorusGeometry(r - w * 2.2, w * 0.55, 4, 20), M(x, y, z, 0, Math.PI / 2, 0), c('#a9adb2'));
-  if (spokes) for (let k = 0; k < 14; k++) { const a = (k / 14) * 6.283; b.tube([x + (k % 2 ? 0.025 : -0.025), y, z], [x, y + Math.sin(a) * (r - w * 2), z + Math.cos(a) * (r - w * 2)], 0.0022, c('#c9ccd0')); } else { b.add(CYL, M(x, y, z, 0, 0, Math.PI / 2, r * 0.62, w * 1.7, r * 0.62), c(hub)); for (let k = 0; k < 5; k++) b.add(BOX, M(x, y + Math.sin(k * 1.257) * r * 0.45, z + Math.cos(k * 1.257) * r * 0.45, -k * 1.257, 0, 0, w * 1.9, 0.03, r * 0.55), c('#55595e')); }
+  b.add(new THREE.TorusGeometry(r - w, w, low ? 3 : 6, low ? 11 : 20), M(x, y, z, 0, Math.PI / 2, 0), c(tyre)); if (!low) b.add(new THREE.TorusGeometry(r - w * 2.2, w * 0.55, 4, 20), M(x, y, z, 0, Math.PI / 2, 0), c('#a9adb2'));
+  if (spokes) for (let k = 0; k < (low ? 5 : 14); k++) { const a = (k / (low ? 5 : 14)) * 6.283; b.tube([x + (k % 2 ? 0.025 : -0.025), y, z], [x, y + Math.sin(a) * (r - w * 2), z + Math.cos(a) * (r - w * 2)], 0.0022, c('#c9ccd0')); } else { b.add(CYL, M(x, y, z, 0, 0, Math.PI / 2, r * 0.62, w * 1.7, r * 0.62), c(hub)); for (let k = 0; k < 5; k++) b.add(BOX, M(x, y + Math.sin(k * 1.257) * r * 0.45, z + Math.cos(k * 1.257) * r * 0.45, -k * 1.257, 0, 0, w * 1.9, 0.03, r * 0.55), c('#55595e')); }
   b.add(CYL, M(x, y, z, 0, 0, Math.PI / 2, 0.022, 0.09, 0.022), c('#777'));
 }
 /** The classic black roadster cycle. Wheels are separate so they can spin. */
@@ -23,12 +26,12 @@ export function cycle(col = '#14532d', withWheels = true) {
   for (const x of [-0.045, 0.045]) { T([[x, 0.33, -0.52], [x * 0.5, 0.29, -0.06]], 0.009); T([[x, 0.33, -0.52], [x * 0.4, 0.72, -0.18]], 0.008); T([[x, 0.6, 0.4], [x, 0.5, 0.45], [x, 0.33, 0.56]], 0.011); }
   T([[0, 0.78, -0.2], [0, 0.9, -0.23]], 0.013, s); b.add(rb(0.2, 0.07, 0.27, 0.034), M(0, 0.93, -0.25), k); b.add(rb(0.1, 0.05, 0.16, 0.024), M(0, 0.93, -0.08), k);
   T([[0, 0.84, 0.34], [0, 0.97, 0.31]], 0.012, s); T([[-0.29, 1.0, 0.1], [-0.27, 1.03, 0.2], [-0.12, 0.98, 0.32], [0.12, 0.98, 0.32], [0.27, 1.03, 0.2], [0.29, 1.0, 0.1]], 0.011, s); for (const x of [-0.29, 0.29]) b.add(CYL, M(x, 0.995, 0.09, Math.PI / 2 + 0.3, 0, 0, 0.017, 0.11, 0.017), k);
-  b.add(new THREE.TorusGeometry(0.345, 0.022, 5, 18, 2.4), M(0, 0.33, -0.52, 0, Math.PI / 2, 0, 1, 1, 1.4), f); b.add(new THREE.TorusGeometry(0.345, 0.022, 5, 18, 2.0), M(0, 0.33, 0.56, 0, Math.PI / 2, 0, 1, 1, 1.4), f);
+  b.add(new THREE.TorusGeometry(0.345, 0.022, low ? 3 : 5, low ? 7 : 18, 2.4), M(0, 0.33, -0.52, 0, Math.PI / 2, 0, 1, 1, 1.4), f); b.add(new THREE.TorusGeometry(0.345, 0.022, low ? 3 : 5, low ? 7 : 18, 2.0), M(0, 0.33, 0.56, 0, Math.PI / 2, 0, 1, 1, 1.4), f);
   b.add(rb(0.16, 0.012, 0.36, 0.005), M(0, 0.71, -0.6), k); for (const x of [-0.07, 0.07]) T([[x, 0.71, -0.72], [x * 0.7, 0.33, -0.52]], 0.005, k);
   b.add(CYL, M(0.055, 0.29, -0.06, 0, 0, Math.PI / 2, 0.085, 0.008, 0.085), s); b.add(ext([[-0.52, 0.27], [-0.06, 0.2], [0.03, 0.25], [0.03, 0.34], [-0.06, 0.38], [-0.52, 0.37]], 0.025, 0.004), M(0.07, 0, 0, 0, -Math.PI / 2, 0), k);
   b.add(new THREE.CylinderGeometry(0.055, 0.03, 0.06, 12), M(0, 0.83, 0.44, Math.PI / 2, 0, 0), s); b.add(SPH, M(0.12, 1.0, 0.31, 0, 0, 0, 0.025, 0.02, 0.025), s);
   // wire basket
-  for (let i = 0; i < 5; i++) { const y = 0.72 + i * 0.05; b.add(new THREE.TorusGeometry(0.15, 0.003, 4, 4), M(0, y, 0.56, Math.PI / 2, 0, Math.PI / 4, 1.1, 1.05, 1), s); } for (let i = 0; i < 7; i++) for (const z of [0.45, 0.67]) b.tube([-0.12 + i * 0.04, 0.72, z], [-0.12 + i * 0.04, 0.92, z], 0.0025, s);
+  if (!low) for (let i = 0; i < 5; i++) { const y = 0.72 + i * 0.05; b.add(new THREE.TorusGeometry(0.15, 0.003, 4, 4), M(0, y, 0.56, Math.PI / 2, 0, Math.PI / 4, 1.1, 1.05, 1), s); } for (let i = low ? 6 : 0; i < 7; i++) for (const z of [0.45, 0.67]) b.tube([-0.12 + i * 0.04, 0.72, z], [-0.12 + i * 0.04, 0.92, z], 0.0025, s);
   return b.geo();
 }
 export function cycleWheel() { const b = new Buf(); wheel(b, 0, 0.33, true, 0.02, 0); return b.geo(); }
