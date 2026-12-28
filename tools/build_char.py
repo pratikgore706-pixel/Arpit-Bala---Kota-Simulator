@@ -416,12 +416,13 @@ def long_hair():
             q=tomh(q);n=np.array([n.x,n.z,-n.y]);h=(p-q)@n
             if h<gap and np.linalg.norm(p-q)<1.2:p=p+n*(gap-h)
         return p
-    def lock(alpha,beta,sd,lay,wd,end,rootoff=0.):
+    def lock(alpha,beta,sd,lay,wd,end,rootoff=0.,sweep=None):
         a=math.radians(alpha);b=math.radians(beta);rd=np.array([rootoff*sd,math.sin(a),math.cos(a)]);rd/=np.linalg.norm(rd);ed=np.array([sd*math.cos(b),-.18,-math.sin(b)]);ed/=np.linalg.norm(ed)
         g2=rd+ed;g2=g2/np.linalg.norm(g2)*1.15;fr_=float(np.clip((78-alpha)/52,0,1));mid=g2*(1-fr_)+np.array([sd*(.86+.10*fr_),.80-.12*fr_,.62+.22*fr_])*fr_;k_=1+.035*lay+.02*r.rand();rows=[];ph=r.rand()*6;jx=r.randn()*.02
         arc=[]
+        if sweep:mid=np.array([sd*sweep[0],sweep[1],sweep[2]])
         for i in range(9):
-            t=i/8;d=(1-t)**2*rd+2*t*(1-t)*mid+t*t*ed;d/=np.linalg.norm(d);lift=1+.05*math.sin(math.pi*min(1,t*1.6))*(1+.4*lay)*.6;arc.append(hc_+d*R0*k_*lift+np.array([xp*(1-t),0,0]))
+            t=i/8;d=(1-t)**2*rd+2*t*(1-t)*mid+t*t*ed;d/=np.linalg.norm(d);lift=1+.05*math.sin(math.pi*min(1,t*1.6))*(1+.4*lay)*.6;root_=(1-float(sm(0,.42,t)))*fr_;arc.append(hc_+d*R0*(k_*lift-root_*(.060+.030*lay))+np.array([xp*(1-t),0,0]))
         L0=arc[-1];H_=L0[1]-end;m_=SEG-8
         for i in range(1,m_+1):
             t=i/m_;y_=L0[1]-H_*t;taper=1-.10*math.sin(math.pi*min(1,t*1.3));q=np.array([ey[0]+(L0[0]-ey[0])*taper,y_,hc_[2]+(L0[2]-hc_[2])*(taper if abs(beta)>45 else 1)-(.10*t if beta>5 else 0)])
@@ -443,6 +444,10 @@ def long_hair():
                 f=(k+r.rand()*.7)/n_;alpha=(27+3*lay)+f*(178-27-3*lay);beta=2+88*f**.9+r.randn()*2;end=back+r.rand()*.35+(1-f)*.35;lock(alpha,beta,sd,lay,.24-.02*lay,end,-.075)
     for sd in(-1,1):          # two soft locks that frame the face and rest on the collar bone
         for k in range(5):lock(24+k*3,-14+k*3+r.randn()*2,sd,2.4+.2*k,.17,nk[1]-.85-.2*r.rand(),.05)
+    for sd in(-1,1):          # curtain locks that fall over the corners of the forehead and stop around the jaw
+        for k in range(7):q_l=k/6;lock(30+k*3.5,-26+q_l*20+r.randn(),sd,2.2+.25*r.rand(),.15,chin[1]+.15-.9*q_l+r.rand()*.2,-.05,sweep=(1.30+.05*q_l,.62+.35*q_l+.05*r.randn(),1.75-.45*q_l))
+    for sd in(-1,1):          # fine loose hair along the hairline, so it does not end like a cap
+        for k in range(16):lock(17+k*2.2+r.rand()*2,-6+k*4+r.randn()*4,sd,.4+r.rand()*.8,.05+.05*r.rand(),nk[1]-.3-1.2*r.rand(),-.03)
     hdw_=np.array(hdw,float);W_={'head':hdw_,'spine01':1-hdw_};make_mesh('hair_c',np.array(VV),FF,UU,W_,arm,st)
 hm=hs.copy()
 if c['hair']=='crop':shells('hair',hm,.13,7,26000,3,lean=(0,.1,.35))

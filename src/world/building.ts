@@ -3,7 +3,7 @@ import { INTERIOR, SIGN_COLS, SIGN_ROWS, signsOf, signLit } from './atlas';
 import type { Lamp } from '../gfx/lightgrid';
 import * as THREE from 'three';
 
-export type Bld = { id: number; kind: string; floors: number; shops: string[]; fr: number; pts: Float32Array; name?: string; cx: number; cz: number; r: number; h: number; doors: { x: number; z: number; nx: number; nz: number; kind: string; sign: number; label: string }[] };
+export type Bld = { id: number; kind: string; floors: number; shops: string[]; fr: number; pts: Float32Array; name?: string; cx: number; cz: number; r: number; h: number; keep?: { x: number; z: number; ry: number; kind: string }[]; doors: { x: number; z: number; nx: number; nz: number; kind: string; sign: number; label: string }[] };
 export type Bufs = Record<'wall' | 'flat' | 'win' | 'rail' | 'sign' | 'shutter' | 'inner' | 'tin' | 'brick' | 'banner' | 'ad', Buf>;
 export const newBufs = (): Bufs => ({ wall: new Buf(), flat: new Buf(), win: new Buf(), rail: new Buf(), sign: new Buf(), shutter: new Buf(), inner: new Buf(), tin: new Buf(), brick: new Buf(), banner: new Buf(), ad: new Buf() });
 
@@ -17,7 +17,7 @@ export function building(b: Bld, far: Bufs, near: Bufs, lamps: Lamp[]) {
   const R = rng(b.id + 11), n = b.pts.length / 2, col = PAINT[Math.floor(R() * PAINT.length)], tr = TRIM[Math.floor(R() * TRIM.length)], unpainted = b.kind === 'house' && R() < 0.12;
   const coach = b.kind === 'coaching', host = b.kind === 'hostel' || b.kind === 'hotel', G = b.kind === 'hospital' ? 3.8 : coach ? 4 : 3.3, H = b.h, body = coach ? (R() < 0.55 ? hex('#e9ebe8') : col) : col;
   const wallB = unpainted ? far.brick : far.wall; const wc = unpainted ? [0.85, 0.8, 0.78] : body; const band = R() < 0.45, plinth = 0.45;
-  const S2 = rng(b.id + 7351);
+  const S2 = rng(b.id + 7351); b.keep = [];
   const streets: number[] = [];
   for (let e = 0; e < n; e++) {
     const x0 = b.pts[e * 2], z0 = b.pts[e * 2 + 1], x1 = b.pts[((e + 1) % n) * 2], z1 = b.pts[((e + 1) % n) * 2 + 1], L = Math.hypot(x1 - x0, z1 - z0); if (L < 0.3) continue;
@@ -45,6 +45,10 @@ export function building(b: Bld, far: Bufs, near: Bufs, lamps: Lamp[]) {
         if (up) { // lit room behind the shutter line
           const D = 2.1, i = INTERIOR[kind] ?? 11, uv = [(i % 4) / 4 + 0.004, 1 - ((i >> 2) + 1) / 4 + 0.004, ((i % 4) + 1) / 4 - 0.004, 1 - (i >> 2) / 4 - 0.004], mu = (uv[0] + uv[2]) / 2, w = [mu, uv[3] - 0.012, mu + 0.004, uv[3] - 0.006];
           const B = far.inner; B.quad(P(s0, 0.22, -D), P(s1, 0.22, -D), P(s1, y1, -D), P(s0, y1, -D), uv); const sl = [uv[0] + 0.085, uv[1], uv[0], uv[3]], sr = [uv[2], uv[1], uv[2] - 0.085, uv[3]]; B.quad(P(s0, 0.22, 0), P(s0, 0.22, -D), P(s0, y1, -D), P(s0, y1, 0), sl, [0.62, 0.6, 0.57]); B.quad(P(s1, 0.22, -D), P(s1, 0.22, 0), P(s1, y1, 0), P(s1, y1, -D), sr, [0.62, 0.6, 0.57]); B.quad(P(s0, 0.22, 0), P(s1, 0.22, 0), P(s1, 0.22, -D), P(s0, 0.22, -D), w, [0.42, 0.38, 0.35]); B.quad(P(s0, y1, -D), P(s1, y1, -D), P(s1, y1, 0), P(s0, y1, 0), w, [0.95, 0.95, 0.9]);
+          if (kind !== 'gym' && kind !== 'salon') { // a counter with somebody behind it; the person is added by People when you come close
+            const top = TRIM[Math.floor(S2() * TRIM.length)].map((v) => 0.12 + v * 0.55), a0 = s0 + 0.12, a1 = s1 - 0.55; near.flat.box(o, r, f, a0, a1, 0.22, 1.12, -0.95, -0.6, top, 1, 1 | 4 | 16); near.flat.box(o, r, f, a0 - 0.04, a1 + 0.04, 1.12, 1.17, -1.0, -0.55, [0.55, 0.5, 0.44], 1, 1 | 4 | 16 | 32);
+            for (let q = a0 + 0.1; q < a1 - 0.25; q += 0.3 + S2() * 0.25) if (S2() < 0.5) near.flat.box(o, r, f, q, q + 0.12 + S2() * 0.12, 1.17, 1.24 + S2() * 0.2, -0.9, -0.72, CLOTH[Math.floor(S2() * CLOTH.length)], 1, 1 | 4 | 8 | 16);
+            if (kind !== 'xerox') { const m = P(a0 + (a1 - a0) * (0.35 + S2() * 0.4), 0, -1.3); b.keep!.push({ x: m[0], z: m[2], ry: Math.atan2(f[0], f[1]), kind }); } }
           near.flat.box(o, r, f, s0 + 0.3, s1 - 0.3, y1 - 0.09, y1 - 0.05, -1.1, -1.04, [4, 4, 3.6]);
           const c = P((s0 + s1) / 2, 0, 0.9); lamps.push({ x: c[0], y: 2.4, z: c[2], color: new THREE.Color(1, 0.86, 0.62), power: 0.95, radius: 6.5, dir: [f[0], f[1]], w: 1 });
         }
