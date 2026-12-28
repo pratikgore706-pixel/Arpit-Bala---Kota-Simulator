@@ -5,6 +5,7 @@ import { wallAdAtlas, bannerAtlas, interiorAtlas, railAtlas, signAtlas, windowAt
 import { G, lit } from '../gfx/shared';
 import type { Lamp } from '../gfx/lightgrid';
 import * as Props from './props';
+import { FarAway } from './faraway';
 import { circle, deck, fence, FENCE_H, signs } from './roadworks';
 
 export type Road = { p: Float32Array; cls: number; w: number; name?: string; a: number; b: number; len: number; bare?: boolean; /** height of every point, only on flyovers */ y?: Float32Array };
@@ -20,6 +21,7 @@ export class City {
   mats!: Record<string, THREE.Material>; private byChunk = new Map<string, Bld[]>(); private roadHash = new Map<string, number[]>(); private walls = new Map<string, Wall[]>(); ground!: Record<string, number[][][][]>; T = 96;
   private poleChunks = new Map<string, { x: number; z: number; ry: number; lamp: boolean; col: THREE.Color; road: number; k: number; y?: number }[]>(); private wires = new Map<string, number[][]>();
   private inst: Record<string, THREE.InstancedMesh> = {}; private queue: string[] = []; detail = 95; range = 260; private tiles = new Map<string, THREE.Group>(); reserved: { x: number; z: number; r: number }[] = []; circles = new Map<string, { x: number; z: number; r: number }[]>();
+  private far!: FarAway;
   onChunk?: (c: Chunk) => void; onDrop?: (c: Chunk) => void; reflective: THREE.Object3D[] = [];
   trees: [number, number, number][] = []; private treeChunks = new Map<string, [number, number, number][]>(); private fences = new Map<string, number[][]>(); lite = false; private bumps = new Map<string, THREE.Texture>(); water!: THREE.MeshStandardMaterial;
 
@@ -36,7 +38,7 @@ export class City {
       wall: lit(std({ ...T('wall'), normalScale: ns(0.8) }), { grime: 1 }), brick: lit(std({ ...T('brick'), normalScale: ns(1) }), { grime: 0.7 }), flat: lit(std({ roughness: 0.72, metalness: 0.05 }), { grime: 0.35 }), win: lit(std({ map: win.map, emissiveMap: win.emissive, emissive: 0xffffff, emissiveIntensity: 1.25, roughness: 0.28 }), { windows: true }), rail: lit(std({ map: rail, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.6, metalness: 0.2 })), sign: lit(std({ map: sign.map, emissiveMap: sign.emissive, emissive: 0xffffff, emissiveIntensity: 1.35, roughness: 0.55 }), { windows: true }), shutter: lit(std({ ...T('shutter'), roughness: 0.55, metalness: 0.35, normalScale: ns(1.4) }), { grime: 0.8 }), inner: lit(std({ map: inner, emissiveMap: inner, emissive: 0xffe2b8, emissiveIntensity: 0.8, roughness: 0.9 })), ad: lit(std({ map: wallAdAtlas(), color: 0xb9b2a4, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { grime: 0.5 }), tin: lit(std({ ...T('tin'), roughness: 0.6, metalness: 0.3 }), { grime: 0.6 }), banner: lit(std({ map: ban, roughness: 0.6 }), { grime: 0.4 }),
       road: lit(new THREE.MeshStandardMaterial({ ...T('asphalt'), roughness: 0.92, normalScale: ns(1.1) }), { ground: 'road' }), walk: lit(new THREE.MeshStandardMaterial({ ...T('paver'), roughness: 0.9, color: 0xc9c2b6, normalScale: ns(1.2) }), { ground: 'walk' }), dirt: lit(new THREE.MeshStandardMaterial({ ...T('dirt'), roughness: 1, color: 0xd3d2ae, normalScale: ns(1) }), { ground: 'dirt' }), grass: lit(new THREE.MeshStandardMaterial({ ...T('dirt'), roughness: 1, color: 0x7f9a4a }), { ground: 'dirt' }), kerb: lit(std({ ...T('conc'), roughness: 0.95 }), { grime: 0.4 }), bark: lit(std({ ...T('bark') })), leaf: lit(std({ map: Props.leafTexture(), alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.75 }), { leaf: true }), prop: lit(std({ roughness: 0.48, metalness: 0.12 })), glow: new THREE.MeshBasicMaterial({ color: 0xffffff }), water: (this.water = new THREE.MeshStandardMaterial({ color: 0x2c4a3f, normalMap: tex('dirt_n', true, false), normalScale: ns(0.35), roughness: 0.14, metalness: 0.05 })),
     };
-    for (const r of this.roads) if (r.y) deck(this, r); for (const [n, x, z] of d.circles) circle(this, n, x, z); signs(this, d.gates);
+    for (const r of this.roads) if (r.y) deck(this, r); for (const [n, x, z] of d.circles) circle(this, n, x, z); signs(this, d.gates); this.far = new FarAway(this); this.root.add(this.far.group);
     for (const t of this.trees) { const k = key(Math.floor(t[0] / C), Math.floor(t[1] / C)), l = this.treeChunks.get(k); if (l) l.push(t); else this.treeChunks.set(k, [t]); }
     const im = (n: string, g: THREE.BufferGeometry, m: string, max: number, cast = true) => { const o = new THREE.InstancedMesh(g, this.mats[m], max); o.count = 0; o.frustumCulled = false; o.castShadow = cast; o.receiveShadow = true; this.inst[n] = o; this.root.add(o); return o; };
     im('pole', Props.pole(), 'prop', 500); im('lamp', Props.lampPost(), 'prop', 500); im('glow', Props.lampGlow(), 'glow', 500, false).setColorAt(0, new THREE.Color(1, 1, 1));
@@ -102,7 +104,7 @@ export class City {
     if (!this.queue.length || Math.random() < 0.05) { const want: [number, string][] = []; for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) { const d = Math.hypot((cx + a + 0.5) * C - x, (cz + b + 0.5) * C - z); if (d < this.range + C * 0.5) { const k = key(cx + a, cz + b); if (!this.chunks.has(k)) want.push([d, k]); } } want.sort((a, b) => a[0] - b[0]); this.queue = want.map((w) => w[1]); }
     for (let i = 0; i < budget && this.queue.length; i++) { const k = this.queue.shift()!; if (!this.chunks.has(k)) { this.build(k); changed = true; } }
     for (const [k, c] of this.chunks) { const d = Math.hypot(c.cx - x, c.cz - z); if (d > this.range + C * 1.6) { this.root.remove(c.group); c.group.traverse((o: any) => o.geometry?.dispose()); c.circ.forEach((q: any) => q.off?.()); this.onDrop?.(c); this.chunks.delete(k); changed = true; } else { c.near.visible = d < this.detail; const k = d < 38 ? 0 : d < 62 ? 1 : 2; if (k !== c.step) { c.step = k; for (const o of c.near.children) { o.layers.set(k ? 1 : 0); o.castShadow = o.userData.cast && k < 2; } } } }
-    this.tilesUpdate(x, z); if (changed) this.reinstance();
+    this.tilesUpdate(x, z); this.far.move(x, z, Math.min(this.range, 180 * (this.lite ? 0.6 : 1))); if (changed) { this.reinstance(); this.far.loaded(this.chunks.keys()); }
   }
   ready(x: number, z: number, r: number) { const R = Math.ceil(r / C), cx = Math.floor(x / C), cz = Math.floor(z / C); for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) if (Math.hypot((cx + a + 0.5) * C - x, (cz + b + 0.5) * C - z) < r && !this.chunks.has(key(cx + a, cz + b))) return false; return true; }
   /** Shop counters near a point that need somebody behind them, closest first. */

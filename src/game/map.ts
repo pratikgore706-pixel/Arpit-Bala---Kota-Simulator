@@ -1,7 +1,17 @@
 import type { Game } from './game';
+import type { City } from '../world/city';
 import { h } from '../ui/ui';
 import { AREAS, PINS, ROADS, areaAt } from '../world/names';
 
+/** The corner map is put together from ready-made squares, so turning it costs next to nothing. */
+export const PIECE = 160; const pieces = new Map<string, HTMLCanvasElement>(), KIND = ['#5a5470', '#a0774f', '#1f8a51'];
+export function piece(c: City, a: number, b: number) {
+  const k = a + ',' + b, old = pieces.get(k); if (old) return old; if (pieces.size > 40) pieces.delete(pieces.keys().next().value!); const cv = document.createElement('canvas'), S = 384, T = c.T, X = a * PIECE, Z = b * PIECE, E = PIECE; cv.width = cv.height = S; const x = cv.getContext('2d')!; x.fillStyle = '#2d2a3c'; x.fillRect(0, 0, S, S); x.scale(S / E, S / E); x.translate(-X, -Z);
+  for (const [l, col] of [[2, '#3a7547'], [3, '#3a86ad']] as const) { x.fillStyle = col; for (let i = Math.floor(X / T); i <= (X + E) / T; i++) for (let j = Math.floor(Z / T); j <= (Z + E) / T; j++) for (const poly of c.ground[`${i},${j}`]?.[l] ?? []) { x.beginPath(); for (const r of poly) { x.moveTo(r[0] / 10, r[1] / 10); for (let q = 2; q < r.length; q += 2) x.lineTo(r[q] / 10, r[q + 1] / 10); x.closePath(); } x.fill('evenodd'); } }
+  for (const o of c.blds) { if (o.cx + o.r < X || o.cx - o.r > X + E || o.cz + o.r < Z || o.cz - o.r > Z + E) continue; x.fillStyle = o.kind === 'coaching' ? KIND[2] : o.kind === 'hostel' || o.kind === 'hotel' ? KIND[1] : KIND[0]; x.beginPath(); x.moveTo(o.pts[0], o.pts[1]); for (let q = 2; q < o.pts.length; q += 2) x.lineTo(o.pts[q], o.pts[q + 1]); x.closePath(); x.fill(); }
+  x.lineCap = x.lineJoin = 'round'; for (const big of [false, true]) for (const r of c.roads) { if (r.cls > 8 || r.bare || r.cls <= 4 !== big) continue; const p = r.p; let hit = false; for (let q = 0; q < p.length - 2 && !hit; q += 2) hit = Math.max(p[q], p[q + 2]) > X - 9 && Math.min(p[q], p[q + 2]) < X + E + 9 && Math.max(p[q + 1], p[q + 3]) > Z - 9 && Math.min(p[q + 1], p[q + 3]) < Z + E + 9; if (!hit) continue; x.strokeStyle = r.cls <= 2 ? '#e9a13b' : big ? '#e3cc88' : '#d9d3e2'; x.lineWidth = r.w; x.beginPath(); x.moveTo(p[0], p[1]); for (let q = 2; q < p.length; q += 2) x.lineTo(p[q], p[q + 1]); x.stroke(); }
+  pieces.set(k, cv); return cv;
+}
 let open = false;
 /** The whole of Kota on the whole screen: drag, zoom with wheel, pinch or buttons, tap for a marker in free roam. */
 export function bigMap(g: Game) {

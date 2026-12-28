@@ -15,6 +15,8 @@ const GREY = hex('#9b978f'), DARK = hex('#2b2a2c'), TANK = hex('#141416'), WHITE
 export const FH = 3.1;
 
 const S0 = (k: number) => { const v = Math.sin(k * 127.1 + 3.7) * 43758.5; return v - Math.floor(v); };
+/** The main colour of a building, the same one `building` paints it with. */
+export function tint(b: Bld): number[] { const col = PAINT[Math.floor(rng(b.id + 11)() * PAINT.length)]; if (b.kind === 'plain') return col.map((v) => v * 0.92); if (b.kind === 'coaching') return hex(signNamed(b.name) >= 0 ? '#eceeea' : '#e2ddd0'); return (b.kind === 'hostel' || b.kind === 'hotel') && b.floors > 3 && S0(b.id) < 0.68 ? PALE[Math.floor(S0(b.id + 9) * PALE.length)] : col; }
 /** Builds one house, hostel or institute from its footprint. `near` collects detail that is only drawn close by. */
 export function building(b: Bld, far: Bufs, near: Bufs, lamps: Lamp[]) {
   if (b.kind === 'plain') return plain(b, far);
