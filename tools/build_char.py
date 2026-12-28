@@ -282,6 +282,13 @@ def drape(o,pin=None,frames=22,stiff=8,shrink=0.):
     bpy.context.scene.frame_set(1)
 if not c.get('fit'):ring(tee,lambda c:c.z>nk[1]-1.1 and abs(c.x)<1.4,[(.985,.02),(.965,.07),(.93,.03),(.93,-.05)])
 drape(tee,lambda p:p[1]>nk[1]-.45 and abs(p[0])<1.3)
+if not c.get('fit') and not A.draft:   # a sewn hem hangs straight: iron the bottom edge the cloth simulation left ragged
+    bm=bmesh.new();bm.from_mesh(tee.data);ed=[v for v in bm.verts if v.is_boundary and v.co.z*10<hipc+.4];hz=sum(v.co.z for v in ed)/len(ed);es=set(ed)
+    for _ in range(30):
+        new={v:sum((e.other_vert(v).co for e in v.link_edges if e.is_boundary),Vector())/max(1,sum(e.is_boundary for e in v.link_edges)) for v in ed}
+        for v,q in new.items():v.co.x+=(q.x-v.co.x)*.35;v.co.y+=(q.y-v.co.y)*.35;v.co.z+=(hz-v.co.z)*.25
+    for _ in range(14):bmesh.ops.smooth_vert(bm,verts=[v for v in bm.verts if v not in es and v.co.z<hz+.075],factor=.45,use_axis_x=True,use_axis_y=True,use_axis_z=True)
+    bm.normal_update();bm.to_mesh(tee.data);bm.free()
 def pkeep(p,wr_,aw_):return aw_<.4 and p[1]<waist+.4 and p[1]>ank-.6 and abs(p[0])<3
 pants=garment('pants',pkeep,[((0,waist,0),(0,1,0)),((0,ank+.05,0),(0,-1,0))])
 def pinfl(p,n):
