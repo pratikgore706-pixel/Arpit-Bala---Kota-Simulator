@@ -106,12 +106,12 @@ export function lit<T extends THREE.Material>(m: T, o: LitOpts = {}): T {
         float up=clamp(wn.y,0.,1.); float wd=max(dot(wn.xz,gd),0.);
         float k=.10+.62*up+.95*wd${o.leaf || o.skin ? '+.18' : ''};
         reflectedLight.indirectDiffuse+=irr*k*diffuseColor.rgb*(1.-metalnessFactor);
-        vec3 V=normalize(cameraPosition-vWP), H=normalize(L+V); float r=max(roughnessFactor,.12), a2=r*r*r*r, nh=max(dot(wn,H),0.), dd=nh*nh*(a2-1.)+1.; float fr=.04+.96*pow(1.-max(dot(V,H),0.),5.);
+        vec3 V=normalize(cameraPosition-vWP), H=normalize(L+V); float r=max(roughnessFactor,.12), a2=r*r*r*r, nh=max(dot(wn,H),0.), dd=nh*nh*(a2-1.)+1.; float fr=.04+.96*pow(clamp(1.-dot(V,H),0.,1.),5.);
         vec3 f0=mix(vec3(fr),diffuseColor.rgb,metalnessFactor);
         reflectedLight.indirectSpecular+=irr*f0*min(a2/(3.14*dd*dd),14.)*.22*max(dot(wn,L),0.);
         ${o.skin ? `reflectedLight.indirectDiffuse+=irr*diffuseColor.rgb*vec3(.22,.07,.04);` : ''}
       }
-      ${o.ground ? `if(reflOn>.5){ vec4 rp=reflMat*vec4(vWP,1.); vec2 q=rp.xy/rp.w; vec3 wn=inverseTransformDirection(normal,viewMatrix); q+=wn.xz*.10; vec3 V=normalize(cameraPosition-vWP); float fz=.03+.97*pow(1.-max(V.y,0.),5.);
+      ${o.ground ? `if(reflOn>.5){ vec4 rp=reflMat*vec4(vWP,1.); vec2 q=rp.xy/rp.w; vec3 wn=inverseTransformDirection(normal,viewMatrix); q+=wn.xz*.10; vec3 V=normalize(cameraPosition-vWP); float fz=.03+.97*pow(clamp(1.-V.y,0.,1.),5.);
           vec3 rc=texture2D(reflT,q).rgb; vec3 rb=(texture2D(reflT,q+vec2(0.,.02)).rgb+texture2D(reflT,q-vec2(0.,.02)).rgb+texture2D(reflT,q+vec2(.006,.045)).rgb+texture2D(reflT,q-vec2(.006,.045)).rgb+rc)*.2;
           reflectedLight.indirectSpecular+=mix(rb*.35,rc,wetM)*fz*(.25*uWet+.95*wetM); }` : ''}`);
     // floodlights on monuments: warm or white light from below that keeps the relief readable
