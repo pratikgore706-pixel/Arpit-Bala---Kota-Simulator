@@ -1,0 +1,12 @@
+/** Real names of the areas and places on the map, at their real positions. Brand names are changed on purpose. */
+export const AREAS: [string, string, number, number, number][] = [
+  // name, Hindi, x, z, radius in metres used to say which area you are in
+  ['Rajeev Gandhi Nagar', 'राजीव गांधी नगर', 90, 20, 330], ['New Rajeev Gandhi Nagar', 'न्यू राजीव गांधी नगर', 60, -960, 260], ['Indra Vihar', 'इंद्रा विहार', -480, -700, 330], ['Talwandi', 'तलवंडी', -800, -1330, 360], ['Mahaveer Nagar', 'महावीर नगर', -800, 60, 420], ['Indraprastha Industrial Area', 'इंद्रप्रस्थ इंडस्ट्रियल एरिया', 790, -560, 420], ['Vigyan Nagar', 'विज्ञान नगर', 880, -1470, 330], ['Jawahar Nagar', 'जवाहर नगर', -330, -1470, 230], ['Keshavpura', 'केशवपुरा', -1130, -760, 260], ['City Park', 'सिटी पार्क', 70, -400, 270], ['Gobariya Bawdi', 'गोबरिया बावड़ी', 620, 480, 260], ['Mahaveer Nagar First', 'महावीर नगर प्रथम', -330, 480, 260],
+];
+export type Pin = [string, number, number, 'coach' | 'spot' | 'food'];
+export const PINS: Pin[] = [
+  ['AILAAN Sankalp', -433, -134, 'coach'], ['AILAAN Samarth', -437, -328, 'coach'], ['AILAAN Sabal', -379, -310, 'coach'], ['AILAAN Saakar', 317, -338, 'coach'], ['AILAAN Safalya', -375, -20, 'coach'], ['AILAAN Talwandi', -629, -1326, 'coach'],
+  ['City Mall', 570, -109, 'spot'], ['Commerce College', 42, -1215, 'spot'], ['Talwandi Circle', -920, -1125, 'spot'], ['Fountain Circle', -330, 584, 'spot'], ['Global School', -226, -1009, 'spot'], ['Cine Mall', 492, -623, 'spot'], ['Radha Krishna Mandir', -731, -1395, 'spot'],
+];
+export const ROADS: Record<string, string> = { 'shaheed bhagat singh road': 'Shaheed Bhagat Singh Road', 'JK ROAD': 'JK Road', 'COMMERCE COLLEGE ROAD': 'Commerce College Road', 'ORIENTAL BANK ROAD': 'Oriental Bank Road', 'IL TEMPLE ROAD': 'IL Temple Road', 'JODHPUR NAMKEEN ROAD': 'Jodhpur Namkeen Road', 'SWAMI DYANAND SARASWATI ROAD': 'Swami Dayanand Saraswati Road', 'Allen sankalp road': 'Sankalp Road', 'ROAD NUMBER 2': 'Road No. 2', 'Road 1': 'Road No. 1', 'sabji mandi main road': 'Sabji Mandi Main Road', 'DAV SCHOOL ROAD': 'DAV School Road', 'SWARNIM PATH': 'Swarnim Path' };
+export const areaAt = (x: number, z: number) => { let b: (typeof AREAS)[number] | null = null, s = 1.15; for (const a of AREAS) { const d = Math.hypot(a[2] - x, a[3] - z) / a[4]; if (d < s) { s = d; b = a; } } return b; };
