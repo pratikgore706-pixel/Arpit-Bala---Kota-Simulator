@@ -58,7 +58,7 @@ export class Game {
   shop(kind: string, x = this.P.pos.x, z = this.P.pos.z, skip = 0): Door { const l = this.e.city.blds.filter((b) => b.shops.includes(kind)).sort((p, q) => Math.hypot(p.cx - x, p.cz - z) - Math.hypot(q.cx - x, q.cz - z)); for (const b of l.slice(skip)) { if (!b.doors.length) building(b, newBufs(), newBufs(), []); const d = b.doors.find((q) => q.kind === kind); if (d) return { ...d, b }; } return this.door(() => true, x, z); }
   out(d: Door, n = 1.2, s = 0) { return V(d.x + d.nx * n - d.nz * s, 0, d.z + d.nz * n + d.nx * s); }
   /** A point on a real road roughly this far away. */
-  spotAt(dist: number, ang: number, from = this.P.pos) { const c = this.e.city; for (let k = 0; k < 30; k++) { const a = ang + (k % 2 ? 1 : -1) * k * 0.13, r = c.road(from.x + Math.cos(a) * dist, from.z + Math.sin(a) * dist); if (r.i >= 0 && r.d < 30) return V(r.x, 0, r.z); } return from.clone(); }
+  spotAt(dist: number, ang: number, from = this.P.pos) { const c = this.e.city; let far = from.clone(), fd = 0; for (let k = 0; k < 30; k++) { const a = ang + (k % 2 ? 1 : -1) * k * 0.13, r = c.road(from.x + Math.cos(a) * dist, from.z + Math.sin(a) * dist); const d = Math.hypot(r.x - from.x, r.z - from.z); if (r.i >= 0 && r.d < 30 && d > dist * 0.75) return V(r.x, 0, r.z); if (r.i >= 0 && d > fd) { fd = d; far = V(r.x, 0, r.z); } } return far; }
   /** Builds the streets around a far point before the player is put there. */
   async stream(x: number, z: number, r = 120) { const c = this.e.city; for (let i = 0; i < 300 && !c.ready(x, z, r); i++) { c.update(x, z, 2); if (i % 2 === 0) await new Promise((q) => setTimeout(q)); } }
   // ---------- verbs for levels
