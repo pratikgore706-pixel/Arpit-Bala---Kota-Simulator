@@ -8,4 +8,4 @@ await p.exposeFunction('save', async (name, data) => { fs.writeFileSync(`/tmp/w/
 await p.exposeFunction('snap', async (name) => { await p.screenshot({ path: `/tmp/w/${name}.jpg`, type: 'jpeg', quality: 85 }); console.log(name, ((Date.now() - t0) / 1000).toFixed(1) + 's'); });
 await p.exposeFunction('log', (...a) => console.log(...a.map((x) => (typeof x === 'string' ? x : JSON.stringify(x)))));
 await p.goto(url + (process.env.Q || '?test')); await p.waitForFunction('window.ready', null, { timeout: 100000 }); console.log('ready', ((Date.now() - t0) / 1000).toFixed(1) + 's');
-await p.evaluate(`(async()=>{const cap=(n)=>save(n,document.getElementById('c').toDataURL('image/jpeg',.88));${src}})()`); await b.close();
+await p.evaluate(`(async()=>{g.set.quality='${process.env.QUALITY || 'high'}';g.applySettings();const cap=(n)=>save(n,document.getElementById('c').toDataURL('image/jpeg',.88));${src}})()`); await b.close();
