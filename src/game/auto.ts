@@ -25,7 +25,7 @@ export function pickStop(g: Game): Promise<Stop | null> {
 /** T in free roam: the vehicle takes over the wheel until any driving key is pressed. */
 export async function autoDrive(g: Game) {
   const { P, ui } = g; if (P.auto) { P.auto = null; ui.toast('Ab tum chalao'); return; } if (!g.free) { ui.toast('Kahani ke task mein khud chalao', 'bad'); return; } if (g.place) { void tour(g); return; } if (g.love.resume()) return; if (g.cops.length) { ui.toast('Police peeche hai, khud bhagao!', 'bad'); return; }
-  const s = await pickStop(g); if (!s) return; const r = g.e.city.nearest(s.x, s.z); if (r.d > 9) { s.x = r.x; s.z = r.z; } g.markAt(s.x, s.z, s.t); if (!P.veh) { ui.toast('Nishaan lag gaya. Koi gaadi lo (F), phir T dabao', '', 4200); return; } startAuto(g, s);
+  const s = await pickStop(g); if (!s) return; const r = g.e.city.nearest(s.x, s.z); if (r.d > 9) { s.x = r.x; s.z = r.z; } g.markAt(s.x, s.z, s.t); if (!P.veh) { ui.toast('Nishaan lag gaya. Koi gaadi lo ([[ride]]), phir [[auto]] dabao', '', 4200); return; } startAuto(g, s);
 }
 export function startAuto(g: Game, s: Stop, turbo = false) {
   const { P } = g; if (!P.veh) return false; const path = g.e.city.path(P.pos.x, P.pos.z, s.x, s.z, P.pos.y); if (path.length < 2 || Math.hypot(s.x - P.pos.x, s.z - P.pos.z) < 18) { g.ui.toast('Yahin toh hai!'); return false; }

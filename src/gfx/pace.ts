@@ -8,7 +8,7 @@ type Saved = { step: number; bad: number; at: number; gpu: string };
 
 /** Watches the real time between frames. On Auto it moves to a lighter picture when the game runs slowly, and remembers what fitted this computer. */
 export class Pace {
-  step = 0; fps = 0; low = 0; cpu = 0; gpu = ''; soft = false; auto = true; capped = false;
+  step = 0; fps = 0; low = 0; cpu = 0; gpu = ''; soft = false; auto = true; capped = false; /** the player asked for 30 frames, so slow frames mean nothing */ held = false;
   private bad = -1; private top = 0; private ms: number[] = []; private wait = 0; private good = 0; /** smooth seconds needed before a step that was too slow gets another chance */ private retry = 100; private second = false; private was: { step: number; ms: number }[] = []; private last: number[] = []; private box?: HTMLElement; private boxT = 0;
   constructor(private e: Engine) {
     const gl = e.r.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); const raw = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)), part = raw.replace(/^ANGLE \((.*)\)$/, '$1').split(', ');
@@ -28,7 +28,7 @@ export class Pace {
   /** Call once per shown frame with the real time since the last one, in milliseconds. Returns true when the picture changed. */
   frame(ms: number, cpu: number) {
     if (ms > 1000) return false; this.cpu += (cpu - this.cpu) * 0.05; this.last.push(ms); if (this.last.length > 120) this.last.shift();
-    if (!this.auto || this.capped) return false; if (this.wait > 0) { this.wait -= ms > 120 ? 6 : ms > 33 ? 3 : 1; return false; } // the first frames after a change are always uneven
+    if (!this.auto || this.capped || this.held) return false; if (this.wait > 0) { this.wait -= ms > 120 ? 6 : ms > 33 ? 3 : 1; return false; } // the first frames after a change are always uneven
     this.ms.push(ms); const sum = this.ms.reduce((a, b) => a + b, 0); if (this.ms.length < 8 || (this.ms.length < 60 && sum < 1500)) return false;
     const s = [...this.ms].sort((a, b) => a - b), mid = s[s.length >> 1], mean = s.slice(0, Math.ceil(s.length * 0.92)).reduce((a, b) => a + b, 0) / Math.ceil(s.length * 0.92), t = Math.max(mid, mean); this.ms = [];
     if (t > SLOW && this.step < STEPS.length - 1) {

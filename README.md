@@ -24,6 +24,11 @@ In the game, a hostel with no name lets the player write its real name at the do
 
 Oxygen Park (City Park) has its real sights, at their published sizes where known; their exact spots inside the park and all temple designs are the game's own.
 
+## Settings, keys, saves
+- `src/game/keys.ts` holds every action and its keys. Never write a key name in a text: use a token such as `[[use]]`, `[[ride]]`, `[[phone]]`, and it shows the player's own key or gamepad button.
+- `src/game/options.ts` is the settings screen, `awards.ts` the achievements, `photo.ts` photo mode, `nav.ts` menus by arrow keys or gamepad.
+- Saves live in the browser: the running story, 3 save places, the record, settings and keys. "Download" in Save writes them all to one file.
+
 ## Budget for weak laptops (Settings, Graphics, "i3")
 
 Most for one frame at six measured places, looking all round at night: 345 draw calls, 0.78 million triangles, about 150 MB of textures. Auto picks it by itself when the lighter steps are still too slow.

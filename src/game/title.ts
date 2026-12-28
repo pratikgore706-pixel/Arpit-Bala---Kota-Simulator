@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { h } from '../ui/ui';
-import { credits, settingsList } from './menus';
+import { credits } from './menus';
+import { awardCount, page } from './options';
+import { gamepad, K } from './keys';
 import { LEVELS, ENDS } from './levels';
 import { EXTRA, MEMES } from './meme';
 import { PLACES } from '../world/landmarks';
@@ -11,21 +13,21 @@ import type { Npc } from './people';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), over = () => document.getElementById('over')!;
 /** The street of the title picture: a real lane in Rajeev Gandhi Nagar. */
 const LANE = { x: -179.26, z: -56.34, tx: -0.077, tz: -0.997 };
-const TIPS = ['Sutta se Josh badhta hai, Saans ghat-ti hai. Bilkul zindagi ki tarah.', 'P dabao, Ira ko phone karo. Wo neeche aa jaayegi.', 'Kisi bhi gaadi ke paas F. RC mat poochhna.', 'T dabao, gaadi khud chalegi. Tum bas khidki se dekho.', 'B se sutli bomb. Diwali saal bhar.', 'Tapri par udhaar band hai. Gyaan chalu hai.', 'Naksha asli hai. Galiyan, circles, hostel. Sab.', 'Warden so raha ho toh C se jhuk ke chalo.'];
+const TIPS = ['Sutta se Josh badhta hai, Saans ghat-ti hai. Bilkul zindagi ki tarah.', '[[phone]] dabao, Ira ko phone karo. Wo neeche aa jaayegi.', 'Kisi bhi gaadi ke paas [[ride]]. RC mat poochhna.', '[[auto]] dabao, gaadi khud chalegi. Tum bas khidki se dekho.', '[[bomb]] se sutli bomb. Diwali saal bhar.', 'Tapri par udhaar band hai. Gyaan chalu hai.', 'Naksha asli hai. Galiyan, circles, hostel. Sab.', 'Warden so raha ho toh [[sneak]] se jhuk ke chalo.'];
 /** The wordmark. The line under it is the syllabus, as far as it is done. */
 const mark = (done: number) => `<div class="mark"><h1 aria-label="Syllabus Baaki Hai"><span>सिलेबस</span><span>बाकी है</span></h1><div class="prog"><i style="width:${Math.max(3, done)}%"></i></div><p>Syllabus Baaki Hai<b>${Math.round(done)}% poora</b></p></div>`;
 const progress = (s: State | null) => (!s ? 0 : (Math.min(32, s.level * 4 + s.task) / 32) * 100);
 
 // ---------- loading
 export function loading() {
-  const s = load(), e = h(`<div id="load">${mark(progress(s))}<div class="foot"><p class="tip"></p><div class="bar"><i></i></div><p class="say"></p></div></div>`); over().append(e); const b = e.querySelector<HTMLElement>('.bar i')!, p = e.querySelector('.say')!, tip = e.querySelector('.tip')!; let k = Math.floor(Math.random() * TIPS.length); const next = () => { tip.textContent = TIPS[k++ % TIPS.length]; }; next(); const t = setInterval(next, 3600);
+  const s = load(), e = h(`<div id="load">${mark(progress(s))}<div class="foot"><p class="tip"></p><div class="bar"><i></i></div><p class="say"></p></div></div>`); over().append(e); const b = e.querySelector<HTMLElement>('.bar i')!, p = e.querySelector('.say')!, tip = e.querySelector('.tip')!; let k = Math.floor(Math.random() * TIPS.length); const next = () => { tip.textContent = K(TIPS[k++ % TIPS.length]); }; next(); const t = setInterval(next, 3600);
   return { set: (n: number, w: string) => { b.style.transform = `scaleX(${n / 10})`; p.textContent = w; }, end: () => { clearInterval(t); e.classList.add('gone'); setTimeout(() => e.remove(), 1100); } };
 }
 /** 18+ once, then "press anything". Also the click that lets the sound start. */
 export function entry(g: Game): Promise<void> {
   return new Promise((ok) => {
     if (!seen('18')) { const e = h('<div id="gate"><div class="box"><b>18+</b><h2>Sirf adults ke liye</h2><p>Is game mein gaali, sutta, daru aur ghatiya faisle hain. Fan-made parody hai, kisi coaching ya brand se rishta nahi. Asli zindagi mein ye sab mat karna.</p><div class="row"><button class="go">Main 18+ hoon</button><button>Mummy aa gayi</button></div></div></div>'); over().append(e); const [y, n] = Array.from(e.querySelectorAll('button')); y.focus(); y.onclick = () => { once('18'); g.a.start(); g.a.fxs('ok'); e.remove(); ok(); }; n.onclick = () => { e.querySelector('p')!.textContent = 'Jaldi tab band karo. Padhai ka tab kholo. Muskurana mat.'; }; return; }
-    const e = h(`<div id="press"><p>${g.input.touch ? 'Shuru karne ke liye tap karo' : 'Shuru karne ke liye koi bhi key dabao'}</p></div>`), go = () => { removeEventListener('keydown', go); e.remove(); g.a.start(); g.a.fxs('ok'); ok(); }; e.addEventListener('pointerdown', go); addEventListener('keydown', go); over().append(e);
+    const e = h(`<div id="press"><p>${g.input.touch ? 'Shuru karne ke liye tap karo' : 'Shuru karne ke liye koi bhi key dabao'}</p></div>`), pad = window.setInterval(() => { if (gamepad()?.buttons.some((b) => b.pressed)) go(); }, 60), go = () => { clearInterval(pad); removeEventListener('keydown', go); e.remove(); g.a.start(); g.a.fxs('ok'); ok(); }; e.addEventListener('pointerdown', go); addEventListener('keydown', go); over().append(e);
   });
 }
 // ---------- the live street behind the menu
@@ -67,9 +69,9 @@ export function menu(g: Game, st: Stage): Promise<string> {
     const back = () => { const l = stack.pop(); if (l) { g.a.fxs('click'); draw(l); } };
     const draw = (l: Item[]) => { list = l[l.length - 1]?.t === 'Wapas' || l === main ? l : [...l, { t: 'Wapas', head: list[at]?.head ?? '', text: '', run: back }]; N.innerHTML = ''; N.classList.toggle('long', list.length > 6); list.forEach((i, k) => { const b = h<HTMLButtonElement>('<button></button>'); b.textContent = i.t; b.disabled = false; b.classList.toggle('off', !!i.off); b.onpointerenter = () => { if (at !== k) focus(k); }; b.onclick = () => { focus(k, false); pick(i); }; N.append(b); }); focus(0, false); };
     const panel = (f: () => void) => () => { g.a.start(); g.a.fxs('ok'); f(); };
-    for (const [t, f] of [['Settings', () => { const p = g.ui.panel('<div class="phone wide"><header><span>SETTINGS</span><button class="x">Band karo</button></header><div class="body"><div class="list"></div></div></div>'); settingsList(g, p.e.querySelector('.list')!); p.e.querySelector<HTMLElement>('.x')!.onclick = p.close; }], [`Meme pack${g.pack.count ? ` (${g.pack.count})` : ''}`, () => g.pack.screen(g.ui, () => 0)], ['Credits', () => credits(g)]] as [string, () => void][]) { const b = h<HTMLButtonElement>('<button></button>'); b.textContent = t; b.onclick = panel(f); M.append(b); } void EXTRA;
+    for (const [t, f] of [['Settings', () => page(g, 'set')], ['Controls', () => page(g, 'set', 'controls')], ['Save', () => page(g, 'set', 'save')], [`Uplabdhiyan ${awardCount()}`, () => page(g, 'awards')], ['Kaise khelein', () => page(g, 'help')], [`Meme pack${g.pack.count ? ` (${g.pack.count})` : ''}`, () => g.pack.screen(g.ui, () => 0)], ['Credits', () => credits(g)]] as [string, () => void][]) { const b = h<HTMLButtonElement>('<button></button>'); b.textContent = t; b.onclick = panel(f); M.append(b); } void EXTRA;
     const key = (ev: KeyboardEvent) => { if (g.ui.modal) return; const c = ev.code; if (['ArrowDown', 'KeyS'].includes(c)) focus(at + 1); else if (['ArrowUp', 'KeyW'].includes(c)) focus(at - 1); else if (['Enter', 'Space', 'KeyE'].includes(c) && !ev.repeat) pick(list[at]); else if (['Escape', 'Backspace'].includes(c)) back(); else return; ev.preventDefault(); }; addEventListener('keydown', key);
-    let held = false; const pad = window.setInterval(() => { const p = navigator.getGamepads?.()[0]; if (!p || g.ui.modal) return; const y = p.axes[1] + (p.buttons[13]?.pressed ? 1 : 0) - (p.buttons[12]?.pressed ? 1 : 0), a = p.buttons[0]?.pressed, b = p.buttons[1]?.pressed; if (!held) { if (Math.abs(y) > 0.5) focus(at + Math.sign(y)); else if (a) pick(list[at]); else if (b) back(); } held = Math.abs(y) > 0.5 || a || b; }, 60);
+    let held = true; const pad = window.setInterval(() => { const p = gamepad(); if (!p || g.ui.modal) return; const y = p.axes[1] + (p.buttons[13]?.pressed ? 1 : 0) - (p.buttons[12]?.pressed ? 1 : 0), a = p.buttons[0]?.pressed, b = p.buttons[1]?.pressed, c = p.buttons[2]?.pressed || p.buttons[9]?.pressed; if (!held) { if (Math.abs(y) > 0.5) focus(at + Math.sign(y)); else if (a) pick(list[at]); else if (b) back(); else if (c) page(g, 'set'); } held = Math.abs(y) > 0.5 || !!a || !!b || !!c; }, 60);
     draw(main); over().append(e);
   });
 }

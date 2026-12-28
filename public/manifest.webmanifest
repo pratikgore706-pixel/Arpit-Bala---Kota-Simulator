@@ -1,0 +1,18 @@
+{
+  "name": "Kota Simulator: Syllabus Baaki Hai",
+  "short_name": "Kota Simulator",
+  "description": "One year as a Kota student. Free 18+ fan-made parody.",
+  "lang": "hi",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#06070a",
+  "theme_color": "#0b0a12",
+  "categories": ["games"],
+  "icons": [
+    { "src": "img/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

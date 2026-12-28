@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { cutAhead } from './auto';
 import { h } from '../ui/ui';
+import { count } from './awards';
 import type { Game } from './game';
 import type { Npc } from './people';
 import { cigAt, makeCig } from './player';
@@ -39,9 +40,9 @@ export class Love {
   // ---------- phone
   async call() {
     const { g } = this; if (this.state === 'with' || this.state === 'ride') { g.ui.toast('Ira: Main yahin khadi hoon, pagal.', 'good', 2600); return; } if (this.state !== 'home') { g.ui.toast('Ira: Neeche hi aa rahi hoon baba!', 'good', 2600); return; }
-    g.P.override = 'call'; await g.talk(pick(CALL), [], { cam: false, flow: true }); const near = Math.hypot(g.P.pos.x - this.door.x, g.P.pos.z - this.door.z) < 40;
+    count('call'); g.P.override = 'call'; await g.talk(pick(CALL), [], { cam: false, flow: true }); const near = Math.hypot(g.P.pos.x - this.door.x, g.P.pos.z - this.door.z) < 40;
     const r = await g.ask(null, 'Ira, 25', near ? 'Khidki se dikh rahe ho tum. Bolo?' : 'Toh? Bolo na.', [{ t: near ? 'Neeche aa jao' : 'Neeche aa jao, main aa raha hoon', s: 'Gulmohar Girls PG ke gate par' }, { t: 'Bas awaaz sunni thi', s: 'Ira +1' }, { t: 'Galti se lag gaya', s: 'Ira −1' }]);
-    if (r === 0) { this.state = 'wait'; const o = g.out(this.door, 3); g.ui.toast('Ira: 2 minute. Matlab 10.', 'good', 3200); if (!near) { g.markAt(o.x, o.z, 'Ira ka PG'); g.ui.todo('Ira se milo', g.input.touch ? 'AUTO: gaadi khud le jaayegi' : 'T: gaadi khud le jaayegi · F: gaadi lo'); } } else g.gain({ ira: r === 1 ? 1 : -1 });
+    if (r === 0) { this.state = 'wait'; const o = g.out(this.door, 3); g.ui.toast('Ira: 2 minute. Matlab 10.', 'good', 3200); if (!near) { g.markAt(o.x, o.z, 'Ira ka PG'); g.ui.todo('Ira se milo', g.input.touch ? 'AUTO: gaadi khud le jaayegi' : '[[auto]]: gaadi khud le jaayegi · [[ride]]: gaadi lo'); } } else g.gain({ ira: r === 1 ? 1 : -1 });
   }
   /** At the PG door without calling first. */
   async bell() { const { g } = this; g.a.fxs('bell'); await g.talk([pick(['Warden: Ladke allowed nahi. Uncle bhi nahi.', 'Warden: Kaun? Bhai ho uske? Uske toh gyarah bhai hain.']), 'Arpit[maaf]: Galat gate, aunty.'], [], { cam: false }); if (this.state === 'home') g.ui.toast('Phone (P) se Ira ko neeche bulao', '', 3200); }
@@ -65,7 +66,7 @@ export class Love {
     const { g } = this, n = this.n; if (!n || this.scene || g.busy) return; n.goal = null; const r = await g.ask(n, 'Ira', pick(['Haan? Kya chal raha hai dimaag mein?', 'Aankhon mein dekh ke bolo.', 'Aaj ka plan?']), [{ t: 'Gale lago', s: 'Josh +12' }, { t: 'Kiss', s: 'Dil ki dhadkan 140' }, { t: 'Saath mein sutta', s: g.s.flags.quit ? 'Chhod diya hai, toffee' : `2 sutte · ${g.s.sutte} bache`, off: !g.s.flags.quit && g.s.sutte < 2 }, { t: 'Baatein karo', s: 'Ira +2' }, { t: 'Trip par chalo', s: 'City Mall, Seven Wonders, Riverfront... bike aa jaayegi' }, { t: 'Chalo, phir milte hain', s: 'Ira ghar jaayegi' }]); if (this.n !== n) return;
     if (r === 0) await this.hug(); else if (r === 1) await this.kiss(); else if (r === 2) await this.sutta(); else if (r === 3) { await g.talk(pick(TALK), [n], { flow: true }); this.reward('baat', { ira: 2, josh: 5 }); } else if (r === 4) await this.trip(); else if (r === 5) await this.bye();
   }
-  private reward(k: string, o: Parameters<Game['gain']>[0]) { const again = this.did.has(k); this.did.add(k); this.g.gain(again ? { josh: 3 } : o); }
+  private reward(k: string, o: Parameters<Game['gain']>[0]) { count(k.startsWith('trip') ? 'trip' : k); const again = this.did.has(k); this.did.add(k); this.g.gain(again ? { josh: 3 } : o); }
   private near(r = 13) { const { g } = this, l = g.people.crowd.filter((c) => c.pos.distanceTo(g.P.pos) < r && !c.ch.rag); l.slice(0, 2).forEach((c, i) => setTimeout(() => g.shout(c, pick(CROWD)), 900 + i * 1300)); }
   /** Puts the two face to face and slowly moves the camera around them. */
   private async duo(d: number, a: string, b: string, secs: number, arms: { p: [THREE.Vector3, THREE.Vector3]; i: [THREE.Vector3, THREE.Vector3] }, o: { h: number; dist: number; fov: number; at?: number; f?: () => void }) {
@@ -124,14 +125,14 @@ export class Love {
     const t = await pickTrip(g); if (!t || this.n !== n || this.state !== 'with') return; if (t.far && g.place?.id === t.far) { g.ui.toast('Yahin toh khade hain!'); return; }
     await g.talk([pick([`Arpit[point]: ${t.t}. Abhi.`, `Arpit[point]: Chalo. ${t.t}.`]), pick(['Ira[haww]: Kaise? Gaadi kahan hai?', 'Ira[flirt]: Pichhli seat meri. Hamesha.'])], [n], { flow: true }); if (this.n !== n) return;
     if (g.place) { if (g.place.room) await goOut(g); if (g.place) await goHome(g); } if (this.n !== n) return; await bikeAppears(g, () => this.board()); if ((this.state as string) !== 'ride') return; const p = hitTheRoad(g, t); if (!p) { this.dest = { trip: t, x: g.P.pos.x, z: g.P.pos.z, time: 99 }; return; }
-    this.dest = { trip: t, ...p, time: 0 }; g.P.vspeed = 6; g.a.fxs('whoosh'); g.ui.todo(`Trip: ${t.t}`, 'Bike khud ud rahi hai'); g.ui.toast(g.input.touch ? 'Stick hilao toh handle tumhare haath mein' : 'W A S D dabao toh handle tumhare haath mein · T: phir khud chalegi', 'good', 4600);
+    this.dest = { trip: t, ...p, time: 0 }; g.P.vspeed = 6; g.a.fxs('whoosh'); g.ui.todo(`Trip: ${t.t}`, 'Bike khud ud rahi hai'); g.ui.toast(g.input.touch ? 'Stick hilao toh handle tumhare haath mein' : '[[move]] dabao toh handle tumhare haath mein · [[auto]]: phir khud chalegi', 'good', 4600);
   }
   /** Takes over again after the player had the handle for a while. */
   resume() { const { g } = this, D = this.dest; if (!D || !g.P.veh || g.P.auto) return false; return !!hitTheRoad(g, D.trip); }
   private async arrive() {
     const { g } = this, D = this.dest!, t = D.trip, n = this.n!; this.dest = null; g.P.auto = null; g.P.vspeed = 0; g.mark = g.goal = null; if (t.far) { await goPlace(g, t.far); this.off(); } else { this.off(); g.P.dismount(true); g.a.fxs('metal', 0.3); }
     if (this.n !== n) return; n.pos.y = g.P.pos.y; await g.wait(0.5); const dr = t.door ? (await doorOf(g, t))?.d : null; if (dr && Math.hypot(dr.x - g.P.pos.x, dr.z - g.P.pos.z) > 8.5) { const v = g.out(dr, 7); await g.black('', async () => { await g.stream(v.x, v.z, 90); g.P.teleport(v.x, v.z, Math.atan2(dr.x - v.x, dr.z - v.z)); n.at(v.x + 0.8, v.z + 0.8, 0); }, 0.05); } const at = t.far ? null : dr ? dr : t.t.startsWith('Pappu') ? g.T.W(0, 0, 0) : { x: t.x, z: t.z }; await this.selfie(at ? Math.atan2(g.P.pos.x - at.x, g.P.pos.z - at.z) : g.P.yaw + Math.PI); if (this.n !== n) return; await g.talk([`Ira[flirt]: ${t.say[0]}`, `Arpit: ${t.say[1]}`], [n], { flow: true }); this.reward('trip' + t.t, { ira: 4, josh: 14 }); if (this.n !== n) return;
-    const d = await doorOf(g, t); if (d && this.n === n && !g.busy) await goIn(g, d.r.id, d.r.title, d.r.kind, d.d); else if (!t.far) g.ui.todo('Ira ke saath', 'Ghoomo. Uske paas E: gale, kiss, agli trip');
+    const d = await doorOf(g, t); if (d && this.n === n && !g.busy) await goIn(g, d.r.id, d.r.title, d.r.kind, d.d); else if (!t.far) g.ui.todo('Ira ke saath', 'Ghoomo. Uske paas [[use]]: gale, kiss, agli trip');
   }
   /** Side by side, phone up, one flash. */
   private async selfie(first: number) {
@@ -139,7 +140,7 @@ export class Love {
     try { await g.wait(1.2); g.a.fxs('flick'); const fl = h('<div style="position:absolute;inset:0;background:#fff;transition:opacity .5s"></div>'); g.ui.$.mini.append(fl); setTimeout(() => (fl.style.opacity = '0'), 60); setTimeout(() => fl.remove(), 700); g.reel.cap('Trip with Ira'); await g.wait(1.1); } finally { g.e.extra = g.e.extra.filter((l) => l !== fill); P.cine = null; P.ch.hold = { w: 0 }; P.ch.mod = n.ch.mod = null; P.ch.look = n.ch.look = null; P.frozen = false; g.busy = false; g.ui.bars(false); n.at(P.pos.x + s.x * 0.8 + f.x * 0.45, P.pos.z + s.z * 0.8 + f.z * 0.45); n.do('poise', P.pos); }
   }
   // ---------- riding
-  private board() { const { g } = this, n = this.n!; this.boardT = 0; n.goal = null; n.ch.look = null; this.smokes = false; g.people.cast = g.people.cast.filter((q) => q !== n); g.P.pillion = n.ch; this.state = 'ride'; this.sayT = 3; g.shout({ pos: g.P.pos }, pick(['Chalo! Dheere mat chalana.', 'Baith gayi. Udao!', 'Helmet? Tumhari peeth kaafi hai.'])); if (g.free) g.ui.todo('Ira ke saath ride', g.input.touch ? 'AUTO: jagah chuno' : 'T: jagah chuno, gaadi khud jaayegi · Shift: tez'); }
+  private board() { const { g } = this, n = this.n!; this.boardT = 0; n.goal = null; n.ch.look = null; this.smokes = false; g.people.cast = g.people.cast.filter((q) => q !== n); g.P.pillion = n.ch; this.state = 'ride'; this.sayT = 3; g.shout({ pos: g.P.pos }, pick(['Chalo! Dheere mat chalana.', 'Baith gayi. Udao!', 'Helmet? Tumhari peeth kaafi hai.'])); if (g.free) g.ui.todo('Ira ke saath ride', g.input.touch ? 'AUTO: jagah chuno' : '[[auto]]: jagah chuno, gaadi khud jaayegi · [[run]]: tez'); }
   /** She gets off beside the vehicle. */
   off() { const { g } = this, n = this.n; if (this.state !== 'ride' || !n) return; const P = g.P; P.pillion = null; n.ch.hold = { w: 0 }; n.ch.obj.visible = true; g.people.cast.push(n); n.close = true; n.at(P.pos.x - Math.cos(P.yaw) * 1.4, P.pos.z + Math.sin(P.yaw) * 1.4, P.yaw).do('poise', P.pos); this.state = 'with'; this.dest = null; this.song.stop(); }
   scared(v: number) { if (this.state !== 'ride') return; this.g.shout({ pos: this.g.P.pos }, v > 14 ? 'PAGAL HO KYA!' : pick(['Aaah! Dheere!', 'Dekh ke chalao na!', 'Meri jaan le loge!'])); }
