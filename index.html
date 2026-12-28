@@ -20,6 +20,38 @@
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "WebSite", "@id": "https://arpit-bala---kota-simulator.pratikgore706.workers.dev/#site", "url": "https://arpit-bala---kota-simulator.pratikgore706.workers.dev/", "name": "Kota Simulator", "alternateName": ["Syllabus Baaki Hai", "Arpit Bala Kota Simulator"]}, {"@type": "VideoGame", "@id": "https://arpit-bala---kota-simulator.pratikgore706.workers.dev/#game", "name": "Kota Simulator: Syllabus Baaki Hai", "alternateName": ["Syllabus Baaki Hai", "Arpit Bala Kota Simulator", "सिलेबस बाकी है"], "url": "https://arpit-bala---kota-simulator.pratikgore706.workers.dev/", "description": "Play Kota Simulator free in your browser. Live one year as a Kota student in this 18+ Arpit Bala fan-made parody: real Kota streets, chai tapri, hostels, 32 tasks.", "image": "https://arpit-bala---kota-simulator.pratikgore706.workers.dev/img/kota-simulator-tapri.jpg", "genre": ["Simulation", "Open world", "Comedy"], "gamePlatform": "Web browser", "applicationCategory": "GameApplication", "operatingSystem": "Any", "inLanguage": "hi-Latn", "contentRating": "18+", "playMode": "SinglePlayer", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "INR"}}]}</script>
 <meta name="theme-color" content="#0b0a12">
+<script>
+/* Watches the start of the game. It runs before everything else, so a missing file, a slow line or an error can never leave a dead page. */
+(function () {
+  var up = false, K = 'sbh-try', box, bar, msg, t0 = Date.now(), timer;
+  function el(tag, css, text) { var e = document.createElement(tag); e.style.cssText = css; if (text) e.textContent = text; return e; }
+  function make() {
+    var main = document.getElementById('intro'); if (box || !main) return !!box;
+    box = el('div', 'margin-top:14px;display:grid;justify-items:center;gap:12px;min-height:96px'); box.setAttribute('data-nosnippet', '');
+    var line = el('div', 'width:260px;height:4px;background:#ffffff26;overflow:hidden;border-radius:2px'); bar = el('div', 'height:100%;width:0;background:#b4f53a;transition:width .4s'); line.append(bar); msg = el('p', 'max-width:32em;margin:0;opacity:.85', 'Game load ho raha hai'); box.append(line, msg); main.append(box); return true;
+  }
+  function tick() {
+    if (up || !make()) return; var s = (Date.now() - t0) / 1000; bar.style.width = 92 * (1 - Math.exp(-s / 9)) + '%';
+    if (s > 45) fail('Internet bahut slow hai, ya game atak gaya. Thoda aur ruk sakte ho, ya phir se kholo.', false); else if (s > 9) msg.textContent = 'Internet slow hai. Update ke baad pehli baar thoda time lagta hai, ruko.';
+  }
+  function button(text, f) { var b = el('button', 'font:inherit;font-size:17px;padding:10px 18px;margin:0 5px;border:0;border-radius:4px;background:#b4f53a;color:#10160a;cursor:pointer', text); b.onclick = f; return b; }
+  function again() { try { sessionStorage.removeItem(K); } catch (e) {} var u = new URL(location.href); u.searchParams.set('fresh', Date.now()); location.replace(u); }
+  function fail(text, stop) {
+    if (up || !make()) return; if (stop) { clearInterval(timer); bar.parentNode.style.display = 'none'; } msg.textContent = text; if (box.querySelector('button')) return; var r = el('div', ''); r.append(button('Phir se kholo', again)); box.append(r);
+    if (stop) r.append(button('Settings hata ke kholo', function () { try { ['sbh-set', 'sbh-keys', 'kota-pace'].forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {} again(); }));
+  }
+  /* A file of this version is gone, usually because a newer version went live: fetch the new page, at most twice in a minute. */
+  function gone() {
+    var n = []; try { n = JSON.parse(sessionStorage.getItem(K) || '[]').filter(function (t) { return Date.now() - t < 60000; }); } catch (e) {}
+    if (n.length < 2) { n.push(Date.now()); try { sessionStorage.setItem(K, JSON.stringify(n)); if (sessionStorage.getItem(K)) { setTimeout(function () { var u = new URL(location.href); u.searchParams.set('fresh', Date.now()); location.replace(u); }, n.length === 1 ? 100 : 2500); return; } } catch (e) {} }
+    fail('Game ki file nahi aayi. Internet dekho aur phir se kholo. Kahani save hai.', true);
+  }
+  addEventListener('error', function (e) { if (up) return; var t = e.target; if (t && t !== window) { if (t.tagName === 'SCRIPT' || (t.tagName === 'LINK' && /stylesheet|modulepreload/.test(t.rel))) gone(); return; } fail('Game shuru nahi hua. Kahani save hai. (' + String(e.message || 'error').slice(0, 140) + ')', true); }, true);
+  addEventListener('unhandledrejection', function (e) { if (up) return; fail('Game shuru nahi hua. Kahani save hai. (' + String((e.reason && e.reason.message) || e.reason).slice(0, 140) + ')', true); });
+  window.sbhUp = function () { up = true; clearInterval(timer); if (box) box.remove(); try { sessionStorage.removeItem(K); if (/[?&]fresh=/.test(location.search)) { var u = new URL(location.href); u.searchParams.delete('fresh'); history.replaceState(null, '', u); } } catch (e) {} };
+  timer = setInterval(tick, 300); document.addEventListener('DOMContentLoaded', tick);
+})();
+</script>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./img/icon-192.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%2714%27 fill=%27%23f4ead0%27 stroke=%27%23c5221f%27 stroke-width=%273%27/%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%279%27 fill=%27%231c1a2b%27/%3E%3C/svg%3E">
