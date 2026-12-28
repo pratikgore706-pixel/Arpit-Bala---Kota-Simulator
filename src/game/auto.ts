@@ -24,12 +24,16 @@ export function pickStop(g: Game): Promise<Stop | null> {
 }
 /** T in free roam: the vehicle takes over the wheel until any driving key is pressed. */
 export async function autoDrive(g: Game) {
-  const { P, ui } = g; if (P.auto) { P.auto = null; ui.toast('Ab tum chalao'); return; } if (!g.free) { ui.toast('Kahani ke task mein khud chalao', 'bad'); return; } if (g.place) { void tour(g); return; } if (g.cops.length) { ui.toast('Police peeche hai, khud bhagao!', 'bad'); return; }
+  const { P, ui } = g; if (P.auto) { P.auto = null; ui.toast('Ab tum chalao'); return; } if (!g.free) { ui.toast('Kahani ke task mein khud chalao', 'bad'); return; } if (g.place) { void tour(g); return; } if (g.love.resume()) return; if (g.cops.length) { ui.toast('Police peeche hai, khud bhagao!', 'bad'); return; }
   const s = await pickStop(g); if (!s) return; const r = g.e.city.nearest(s.x, s.z); if (r.d > 9) { s.x = r.x; s.z = r.z; } g.markAt(s.x, s.z, s.t); if (!P.veh) { ui.toast('Nishaan lag gaya. Koi gaadi lo (F), phir T dabao', '', 4200); return; } startAuto(g, s);
 }
-export function startAuto(g: Game, s: Stop) {
+export function startAuto(g: Game, s: Stop, turbo = false) {
   const { P } = g; if (!P.veh) return false; const path = g.e.city.path(P.pos.x, P.pos.z, s.x, s.z, P.pos.y); if (path.length < 2 || Math.hypot(s.x - P.pos.x, s.z - P.pos.z) < 18) { g.ui.toast('Yahin toh hai!'); return false; }
-  P.auto = new AutoRoute(g.e.city, path, P.pos, s.t, s, P.speed, SPEC[P.veh.kind].open * 1.35); g.ui.toast(`Gaadi khud ja rahi hai: ${s.t}. Koi bhi chalane wali key dabao toh control wapas`, 'good', 4200); return true;
+  P.auto = new AutoRoute(g.e.city, path, P.pos, s.t, s, P.speed, turbo ? 75 : SPEC[P.veh.kind].open * 1.35, turbo); g.ui.toast(`Gaadi khud ja rahi hai: ${s.t}. Koi bhi chalane wali key dabao toh control wapas`, 'good', 4200); return true;
+}
+/** Leaves out the middle of a long trip: a short blink, and the bike is on the last street before the place, still moving. */
+export async function cutAhead(g: Game, rest = 230) {
+  const A = g.P.auto; if (!A || g.busy || A.left < rest + 150) return; g.busy = true; const v = A.speed; await g.black('', async () => { A.s = A.len - rest; const e = A.at(A.s), b = A.at(A.s - 3); await g.stream(e.x, e.z, 110); g.P.teleport(e.x, e.z, Math.atan2(e.x - b.x, e.z - b.z)); A.speed = Math.min(v, A.v[Math.floor(A.s)]); g.P.auto = A; g.people.noCars(); }, 0.05); g.busy = false;
 }
 /** Skips the rest of the ride: the screen goes dark and the vehicle is there. */
 export async function skipRide(g: Game) {

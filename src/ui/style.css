@@ -82,3 +82,5 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;pointe
 :root:has(.halt,#card,#title,#load) :is(#hud,#nav,#toast,#mini){opacity:0}
 @media (max-width:760px) and (orientation:portrait){#topb{flex-wrap:wrap;max-width:calc(100vw - 146px);gap:6px}#todo{top:176px}#omr{gap:5px}}
 .dua{width:100%;margin:12px 0;padding:13px 14px;border:0;border-radius:6px;background:#dfe3e2;color:#2a3a8a;font:700 24px/1.2 Kalam,"Kalam Dev",cursive;outline:0}.dua:focus{box-shadow:0 0 0 3px var(--hal)}
+
+#prompt kbd.two{margin-left:12px}@media (max-width:760px){#prompt:has(.two){flex-wrap:wrap;white-space:normal;justify-content:center;max-width:88vw;width:max-content}}
