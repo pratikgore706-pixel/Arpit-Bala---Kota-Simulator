@@ -1,5 +1,5 @@
 import { Buf, hex, rng } from './geo';
-import { INTERIOR, SIGN_COLS, SIGN_ROWS, signsOf, signLit } from './atlas';
+import { INTERIOR, SIGN_COLS, SIGN_ROWS, signNamed, signsOf, signLit } from './atlas';
 import type { Lamp } from '../gfx/lightgrid';
 import * as THREE from 'three';
 
@@ -7,15 +7,19 @@ export type Bld = { id: number; kind: string; floors: number; shops: string[]; f
 export type Bufs = Record<'wall' | 'flat' | 'win' | 'rail' | 'sign' | 'shutter' | 'inner' | 'tin' | 'brick' | 'banner' | 'ad', Buf>;
 export const newBufs = (): Bufs => ({ wall: new Buf(), flat: new Buf(), win: new Buf(), rail: new Buf(), sign: new Buf(), shutter: new Buf(), inner: new Buf(), tin: new Buf(), brick: new Buf(), banner: new Buf(), ad: new Buf() });
 
-const PAINT = ['#e8d9b5', '#d9a66b', '#e2b7a0', '#b9d3c7', '#a8c4d9', '#e9e3d2', '#d98f7a', '#c9b8d8', '#f0d584', '#9fc2a5', '#cfd5d8', '#e6a35c', '#7fb0b5', '#f2e6c9', '#c77b62', '#dcc7a1'].map(hex);
+const PAINT = ['#e8dcc0', '#e6e0d2', '#dcc9a6', '#d9a66b', '#dfc3ae', '#c4d0c6', '#bccbd4', '#e9e3d2', '#cf9a84', '#ddd3bd', '#e6d199', '#b7c6b2', '#d2d4d0', '#d8a06c', '#9db7b6', '#efe6d2', '#b8715a', '#d8c6a5'].map(hex);
 const TRIM = ['#8a2f22', '#ffffff', '#2c5e6e', '#6b3f22', '#b5531f', '#31506e', '#4d6b3a', '#f7f0dc'].map(hex);
+/** Newer hostels: pale walls with one strong strip of tile or metal panel. */
+const PALE = ['#e9e6dd', '#ded6c6', '#d6d8d6', '#e8dcc6', '#cfc6b8', '#eceae4', '#d9cdb9'].map(hex), ACCENT = ['#7c3326', '#3c4148', '#8a5a34', '#1f5563', '#a9502c', '#2f3b57', '#5a5f2f', '#8f2d2d'].map(hex);
 const GREY = hex('#9b978f'), DARK = hex('#2b2a2c'), TANK = hex('#141416'), WHITE = hex('#e6e2d8');
 export const FH = 3.1;
 
+const S0 = (k: number) => { const v = Math.sin(k * 127.1 + 3.7) * 43758.5; return v - Math.floor(v); };
 /** Builds one house, hostel or institute from its footprint. `near` collects detail that is only drawn close by. */
 export function building(b: Bld, far: Bufs, near: Bufs, lamps: Lamp[]) {
+  if (b.kind === 'plain') return plain(b, far);
   const R = rng(b.id + 11), n = b.pts.length / 2, col = PAINT[Math.floor(R() * PAINT.length)], tr = TRIM[Math.floor(R() * TRIM.length)], unpainted = b.kind === 'house' && R() < 0.12;
-  const coach = b.kind === 'coaching', host = b.kind === 'hostel' || b.kind === 'hotel', G = b.kind === 'hospital' ? 3.8 : coach ? 4 : 3.3, H = b.h, body = coach ? (R() < 0.55 ? hex('#e9ebe8') : col) : col;
+  const coach = b.kind === 'coaching', host = b.kind === 'hostel' || b.kind === 'hotel', G = b.kind === 'hospital' ? 3.8 : coach ? 4 : 3.3, H = b.h, own = signNamed(b.name), modern = host && b.floors > 3 && S0(b.id) < 0.68, acc = b.name?.startsWith('AILAAN') ? hex('#12693a') : b.name === 'CITY MALL' ? hex('#8f1d2c') : ACCENT[Math.floor(S0(b.id + 5) * ACCENT.length)], body = coach ? (own >= 0 ? hex('#eceeea') : R() < 0.75 ? hex('#e2ddd0') : PALE[b.id % PALE.length]) : modern ? PALE[Math.floor(S0(b.id + 9) * PALE.length)] : col;
   const wallB = unpainted ? far.brick : far.wall; const wc = unpainted ? [0.85, 0.8, 0.78] : body; const band = R() < 0.45, plinth = 0.45;
   const S2 = rng(b.id + 7351); b.keep = [];
   const streets: number[] = [];
@@ -27,6 +31,8 @@ export function building(b: Bld, far: Bufs, near: Bufs, lamps: Lamp[]) {
     const wall = (xa: number, xb: number, ya: number, yb: number, c = wc, bu = wallB) => { if (xb - xa > 0.01 && yb - ya > 0.01) bu.quad(P(xa, ya), P(xb, ya), P(xb, yb), P(xa, yb), [xa * 0.33, ya * 0.33, xb * 0.33, yb * 0.33], c); };
     if (st !== 1 || b.kind === 'shed' || L < 2.4) {
       wall(0, L, 0, H);
+      if (st === 3 && L > 3) { const m = Math.floor(L / 3.2); for (let k = 2; k < b.floors; k++) for (let q = 0; q < m; q++) if (S2() < 0.75) { const x = ((q + 0.5) * L) / m, y = G + (k - 1) * FH + 1; far.win.quad(P(x - 0.45, y, 0.02), P(x + 0.45, y, 0.02), P(x + 0.45, y + 1.15, 0.02), P(x - 0.45, y + 1.15, 0.02), cellW(S2, 0.2)); } }
+      if ((st === 0 || st === 3) && coach && L > 4) { glassSide(b, L, G, P, o, r, f, acc, far, near); continue; }
       const paint = st === 0 && b.kind !== 'shed' && L > 5.5 && R() < 0.42; if (paint) { const w = Math.min(L * 0.72, 6.4), x = L * (0.3 + R() * 0.4), y = 0.55 + R() * 0.3, x0 = Math.max(0.3, Math.min(L - w - 0.3, x - w / 2)), i = Math.floor(R() * 8), u = (i % 2) / 2, v = 1 - ((i >> 1) + 1) / 4; far.ad.quad(P(x0, y, 0.02), P(x0 + w, y, 0.02), P(x0 + w, y + w / 2, 0.02), P(x0, y + w / 2, 0.02), [u + 0.002, v + 0.002, u + 0.498, v + 0.248]); }
       if (st === 0 && b.kind !== 'shed' && L > 1.6) sideWall(b, L, H, G, paint, P, o, r, f, wc, tr, far, near, unpainted);
       continue;
@@ -39,7 +45,7 @@ export function building(b: Bld, far: Bufs, near: Bufs, lamps: Lamp[]) {
     for (let q = 0; q < bays; q++) {
       const a = q * bw, z = a + bw; const isShop = q < shopN && q !== entry;
       if (isShop) {
-        const kind = b.shops[q % b.shops.length], pool = signsOf(kind), sg = pool.length ? pool[Math.floor(R() * pool.length)] : signsOf('shop')[Math.floor(R() * 6)], up = R() < (kind === 'medical' || kind === 'cafe' || kind === 'food' || kind === 'kachori' || kind === 'mess' ? 0.75 : 0.42), s0 = a + 0.18, s1 = z - 0.18, y1 = 2.65;
+        const kind = b.shops[q % b.shops.length], pool = signsOf(kind), sg = own >= 0 && !coach ? own : pool.length ? pool[Math.floor(R() * pool.length)] : signsOf('shop')[Math.floor(R() * 6)], up = own >= 0 || R() < (kind === 'medical' || kind === 'cafe' || kind === 'food' || kind === 'kachori' || kind === 'mess' ? 0.75 : 0.42), s0 = a + 0.18, s1 = z - 0.18, y1 = 2.65;
         wall(a, s0, 0, G); wall(s1, z, 0, G); wall(s0, s1, y1, G); wall(s0, s1, 0, 0.22, GREY);
         far.shutter.quad(P(s0, 0.22, -0.12), P(s1, 0.22, -0.12), P(s1, up ? 0.22 : y1, -0.12), P(s0, up ? 0.22 : y1, -0.12), [0, 0, (s1 - s0) / 1.4, 1.7], TRIM[Math.floor(R() * TRIM.length)].map((v) => 0.25 + v * 0.7));
         if (up) { // lit room behind the shutter line
@@ -73,14 +79,18 @@ export function building(b: Bld, far: Bufs, near: Bufs, lamps: Lamp[]) {
     // plinth and floor bands
     if (!shopN) near.wall.box(o, r, f, 0, L, 0, plinth, 0, 0.06, GREY, 0.33, 1 | 16);
     // upper floors
-    const style = coach ? (R() < 0.6 ? 'glass' : 'fins') : host ? (R() < 0.7 ? 'gallery' : 'bays') : R() < 0.45 ? 'bays' : 'mixed', rail = Math.floor(R() * 8), ledge = 0.95 + R() * 0.25, solid = R() < 0.25;
+    const style = coach ? (own >= 0 || R() < 0.6 ? 'glass' : 'fins') : modern ? 'tower' : host ? (R() < 0.7 ? 'gallery' : 'bays') : R() < 0.45 ? 'bays' : 'mixed', rail = Math.floor(R() * 8), ledge = 0.95 + R() * 0.25, solid = R() < 0.25;
     for (let k = 1; k < b.floors; k++) {
       const y = G + (k - 1) * FH;
       wall(0, L, y, y + FH, band && k % 2 ? wc.map((v) => v * 0.86) : wc);
       near.wall.box(o, r, f, 0, L, y - 0.1, y + 0.06, 0, style === 'gallery' ? ledge : 0.1, style === 'gallery' ? GREY.map((v) => v * 1.1) : tr);
       if (style === 'glass') {
-        for (let q = 0; q < bays; q++) { const a = q * bw + 0.12, z = (q + 1) * bw - 0.12, on = R() < 0.2; far.win.quad(P(a, y + 0.55, 0.05), P(z, y + 0.55, 0.05), P(z, y + 2.75, 0.05), P(a, y + 2.75, 0.05), cell(on ? 10 : 6), on ? [1, 1, 1] : [0.6, 0.75, 0.95]); near.flat.box(o, r, f, z, z + 0.24, y, y + FH, 0, 0.16, tr); } continue;
+        for (let q = 0; q < bays; q++) { const a = q * bw + 0.12, z = (q + 1) * bw - 0.12, on = R() < 0.2; far.win.quad(P(a, y + 0.55, 0.05), P(z, y + 0.55, 0.05), P(z, y + 2.75, 0.05), P(a, y + 2.75, 0.05), cell(on ? 10 : 6), on ? [1, 1, 1] : [0.6, 0.75, 0.95]); (own >= 0 ? far : near).flat.box(o, r, f, z, z + 0.24, y, y + FH, 0, own >= 0 ? 0.35 : 0.16, own >= 0 && q % 3 === 1 ? acc : tr, 1, 1 | 4 | 8); } continue;
       }
+      if (style === 'tower') { const ai = bays > 2 ? 1 + (b.id % (bays - 2)) : bays - 1; for (let q = 0; q < bays; q++) { const a = q * bw, m = a + bw / 2, on = R() < 0.28;
+        if (q === ai) { far.wall.box(o, r, f, a, a + bw, y, y + FH, 0, 0.22, acc, 0.33, 1 | 4 | 8); far.win.quad(P(m - bw * 0.3, y + 0.35, 0.24), P(m + bw * 0.3, y + 0.35, 0.24), P(m + bw * 0.3, y + 2.75, 0.24), P(m - bw * 0.3, y + 2.75, 0.24), cell(on ? 10 : 6), on ? [1, 1, 1] : [0.62, 0.72, 0.85]); continue; }
+        if ((q + b.id) % 2) { far.win.quad(P(m - 0.95, y + 0.08, 0.02), P(m + 0.95, y + 0.08, 0.02), P(m + 0.95, y + 2.3, 0.02), P(m - 0.95, y + 2.3, 0.02), cell(on ? 14 : 6), [0.85, 0.88, 0.92]); far.wall.box(o, r, f, a + 0.15, a + bw - 0.15, y - 0.12, y + 0.03, 0, 1.0, wc, 0.33, 1 | 4 | 8 | 16 | 32); railing(P, near, solid ? near.wall : null, a + 0.17, a + bw - 0.17, y + 0.03, 0.98, rail, solid ? acc : [0.7, 0.71, 0.72], o, r, f); if (S2() < 0.35) laundry(P, near, a + 0.4, a + bw - 0.4, y + 1.8, 0.88, S2); }
+        else { far.win.quad(P(m - 0.85, y + 0.8, 0.03), P(m + 0.85, y + 0.8, 0.03), P(m + 0.85, y + 2.3, 0.03), P(m - 0.85, y + 2.3, 0.03), cellW(R, 0.3)); near.wall.box(o, r, f, m - 1.0, m + 1.0, y + 2.3, y + 2.4, 0, 0.42, acc); near.wall.box(o, r, f, m - 1.0, m + 1.0, y + 0.7, y + 0.8, 0, 0.42, acc); for (const s of [-1, 0.9]) near.wall.box(o, r, f, m + s, m + s + 0.1, y + 0.8, y + 2.3, 0, 0.42, acc); if (S2() < 0.5) ac(near, o, r, f, m - 0.4, y + 0.05, S2); } } continue; }
       if (style === 'gallery') railing(P, near, solid ? near.wall : null, 0.05, L - 0.05, y + 0.06, ledge, rail, tr, o, r, f);
       for (let q = 0; q < bays; q++) {
         const a = q * bw, m = a + bw / 2, on = 0.3, c = cellW(R, on);
@@ -95,14 +105,18 @@ export function building(b: Bld, far: Bufs, near: Bufs, lamps: Lamp[]) {
         }
       }
     }
+    if (style === 'tower' && first) { // name board standing upright on the coloured strip, and a frame on the roof
+      const pool = signsOf(b.kind), s = pool[b.id % pool.length], c = s % SIGN_COLS, rr = Math.floor(s / SIGN_COLS), hh = Math.min((b.floors - 1.4) * FH, 11), ww = hh / 4, x = L - ww - 0.3, y = G + FH * 0.6, z = 0.62, k = far.sign.verts; if (L > 6 && hh > 5) { far.sign.quad(P(x, y, z), P(x + ww, y, z), P(x + ww, y + hh, z), P(x, y + hh, z)); const u0 = c / SIGN_COLS, u1 = (c + 1) / SIGN_COLS, v0 = 1 - (rr + 1) / SIGN_ROWS, v1 = 1 - rr / SIGN_ROWS; [u0, v1, u0, v0, u1, v0, u1, v1].forEach((v, i) => (far.sign.u[k * 2 + i] = v)); far.flat.box(o, r, f, x - 0.06, x + ww + 0.06, y - 0.06, y + hh + 0.06, 0, z - 0.02, DARK, 1, 2 | 4 | 8 | 16 | 32); }
+      if (S0(b.id + 21) < 0.6) { for (let q = 0; q <= bays; q++) far.wall.box(o, r, f, Math.min(L - 0.25, q * bw), Math.min(L - 0.25, q * bw) + 0.25, H + 0.9, H + 2.5, -0.3, -0.05, acc, 0.33, 1 | 2 | 4 | 8); far.wall.box(o, r, f, 0, L, H + 2.5, H + 2.75, -0.6, 0.35, acc, 0.33); }
+    }
     near.flat.tube(P(L - 0.14, 0, 0.09), P(L - 0.14, H, 0.09), 0.05, hex('#7d7a70'), 5);
     // big name board or hoarding
     if (first && (host || coach || b.kind === 'hospital' || b.kind === 'temple')) {
-      const pool = signsOf(b.kind), s = pool[Math.floor(R() * pool.length)], c = s % SIGN_COLS, rr = Math.floor(s / SIGN_COLS), uv = [c / SIGN_COLS, 1 - (rr + 1) / SIGN_ROWS, (c + 1) / SIGN_COLS, 1 - rr / SIGN_ROWS], sw = Math.min(L * 0.92, coach ? 12 : 7), y = coach ? H - 0.2 : Math.min(H - 0.3, G + 0.15), zz = coach ? 0.4 : 1.32;
+      const pool = signsOf(b.kind), s = own >= 0 ? own : pool[Math.floor(R() * pool.length)], c = s % SIGN_COLS, rr = Math.floor(s / SIGN_COLS), uv = [c / SIGN_COLS, 1 - (rr + 1) / SIGN_ROWS, (c + 1) / SIGN_COLS, 1 - rr / SIGN_ROWS], sw = Math.min(L * 0.92, coach ? 19 : 7), y = coach ? H - 0.2 : Math.min(H - 0.3, G + 0.15), zz = coach ? 0.4 : 1.32;
       far.sign.quad(P(L / 2 - sw / 2, y, zz), P(L / 2 + sw / 2, y, zz), P(L / 2 + sw / 2, y + sw / 4, zz), P(L / 2 - sw / 2, y + sw / 4, zz), uv); far.flat.box(o, r, f, L / 2 - sw / 2, L / 2 + sw / 2, y, y + sw / 4, zz - 0.16, zz - 0.01, DARK, 1, 2 | 4 | 8 | 16 | 32); b.doors.forEach((d) => { if (d.kind === b.kind && d.sign < 0) d.sign = s; });
       const p = P(L / 2, 0, 1.4); lamps.push({ x: p[0], y: 4.5, z: p[2], color: new THREE.Color(0.9, 0.95, 1), power: 0.5, radius: 8, dir: [f[0], f[1]], w: 1 });
     }
-    if ((coach || (host && R() < 0.35)) && b.floors > 3 && L > 7) { const k = coach ? Math.floor(R() * 3) : Math.floor(R() * 8), w = Math.min(L * 0.7, 9), y = G + FH * 0.9, u = [(k % 4) / 4, 1 - ((k >> 2) + 1) / 2, ((k % 4) + 1) / 4, 1 - (k >> 2) / 2], zz = style === 'gallery' ? ledge + 0.07 : 0.24; if (coach) far.banner.quad(P(L / 2 - w / 2, y, zz), P(L / 2 + w / 2, y, zz), P(L / 2 + w / 2, y + w / 2, zz), P(L / 2 - w / 2, y + w / 2, zz), u); }
+    if ((coach || (host && R() < 0.35)) && b.floors > 3 && L > 7) { const k = coach ? Math.floor(R() * 3) : Math.floor(R() * 8), w = Math.min(L * 0.7, coach && b.floors > 5 ? 13 : 9), y = G + FH * 0.9, u = [(k % 4) / 4, 1 - ((k >> 2) + 1) / 2, ((k % 4) + 1) / 4, 1 - (k >> 2) / 2], zz = style === 'gallery' ? ledge + 0.07 : 0.24; if (coach) far.banner.quad(P(L / 2 - w / 2, y, zz), P(L / 2 + w / 2, y, zz), P(L / 2 + w / 2, y + w / 2, zz), P(L / 2 - w / 2, y + w / 2, zz), u); }
     if (R() < 0.4) { const y = 4.6 + R() * 2; near.flat.tube(P(L * R(), y, 0.12), P(L * R(), y + 0.3, 0.12), 0.018, DARK); }
   }
   // ---------- roof
@@ -116,6 +130,24 @@ export function building(b: Bld, far: Bufs, near: Bufs, lamps: Lamp[]) {
     for (let k = 0; k < (host ? 3 : 1); k++) { const tx = b.cx + r[0] * (-0.7 + k * 1.3) , tz = b.cz + r[1] * (-0.7 + k * 1.3); far.flat.cyl(tx, H + 2.5, H + 3.7, tz, 0.55, 0.55, 10, k === 1 ? hex('#1a4d8c') : TANK, false); far.flat.cyl(tx, H + 3.7, H + 3.95, tz, 0.55, 0.16, 10, k === 1 ? hex('#1a4d8c') : TANK); } }
   if (R() < 0.35) near.flat.tube([rx, H, rz], [rx, H + 2.6, rz], 0.025, GREY, 4);
   if (R() < 0.5) { near.flat.cyl(rx + 1, H + 0.3, H + 0.34, rz, 0.02, 0.38, 10, hex('#c9c9c4')); }
+}
+
+/** The plain row behind the student streets: walls, windows and a roof, nothing else. */
+function plain(b: Bld, far: Bufs) {
+  const R = rng(b.id + 11), n = b.pts.length / 2, col = PAINT[Math.floor(R() * PAINT.length)].map((v) => v * 0.92), H = b.h, pts: THREE.Vector2[] = [];
+  for (let e = 0; e < n; e++) { const x0 = b.pts[e * 2], z0 = b.pts[e * 2 + 1], x1 = b.pts[((e + 1) % n) * 2], z1 = b.pts[((e + 1) % n) * 2 + 1], L = Math.hypot(x1 - x0, z1 - z0); pts.push(new THREE.Vector2(x0, z0)); if (L < 0.3) continue; const r = [(x0 - x1) / L, (z0 - z1) / L], f = [-r[1], r[0]], P = (x: number, y: number, z = 0) => [x1 + r[0] * x + f[0] * z, y, z1 + r[1] * x + f[1] * z];
+    far.wall.quad(P(0, 0), P(L, 0), P(L, H + 0.9), P(0, H + 0.9), [0, 0, L * 0.33, (H + 0.9) * 0.33], col); const m = Math.floor(L / 3.6); if (m) for (let k = 0; k < b.floors; k++) for (let q = 0; q < m; q++) { const x = ((q + 0.5) * L) / m, y = (k ? 3.3 + (k - 1) * FH : 0) + 1; if (R() < 0.8) far.win.quad(P(x - 0.6, y, 0.03), P(x + 0.6, y, 0.03), P(x + 0.6, y + 1.25, 0.03), P(x - 0.6, y + 1.25, 0.03), cellW(R, 0.25)); } }
+  const k0 = far.wall.verts, rc = GREY.map((v) => v * 0.8); for (const p of pts) { far.wall.p.push(p.x, H, p.y); far.wall.n.push(0, 1, 0); far.wall.u.push(p.x * 0.33, p.y * 0.33); far.wall.c.push(...rc); }
+  for (const t of THREE.ShapeUtils.triangulateShape(pts, [])) { const a = pts[t[0]], c = pts[t[1]], d = pts[t[2]], up = (c.x - a.x) * (d.y - a.y) - (c.y - a.y) * (d.x - a.x) < 0; far.wall.i.push(k0 + t[0], k0 + t[up ? 1 : 2], k0 + t[up ? 2 : 1]); }
+  if (R() < 0.6) { far.flat.cyl(b.cx, H, H + 1.4, b.cz, 0.55, 0.55, 8, TANK); }
+}
+
+/** Side of a coaching tower: ribbons of tinted glass between white bands, and one coloured shaft. */
+function glassSide(b: Bld, L: number, G: number, P: (x: number, y: number, z?: number) => number[], o: number[], r: number[], f: number[], acc: number[], far: Bufs, near: Bufs) {
+  const m = Math.max(1, Math.round(L / 3.4)), bw = L / m, sh = m > 3 ? 1 + (b.id % (m - 2)) : -1, S = rng(b.id * 3 + Math.round(L)); if (sh > 0) far.wall.box(o, r, f, sh * bw, sh * bw + bw, 0, b.h + 1.6, 0, 0.35, acc, 0.33, 1 | 4 | 8 | 16);
+  for (let k = 0; k < b.floors; k++) { const y = k ? G + (k - 1) * FH : 0; if (k) near.wall.box(o, r, f, 0, L, y - 0.12, y + 0.1, 0, 0.14, WHITE); for (let q = 0; q < m; q++) { const z = q === sh ? 0.37 : 0.03, on = S() < 0.15, i = q === sh ? bw * 0.3 : 0.14; if (!k && S() < 0.4) continue; far.win.quad(P(q * bw + i, y + 0.75, z), P((q + 1) * bw - i, y + 0.75, z), P((q + 1) * bw - i, y + 2.55, z), P(q * bw + i, y + 2.55, z), cell(on ? 10 : 6), on ? [1, 1, 1] : [0.55, 0.72, 0.92]); } }
+  if (L > 11 && b.floors > 3 && signNamed(b.name) >= 0) { const s = signNamed(b.name), c = s % SIGN_COLS, q = Math.floor(s / SIGN_COLS), w = Math.min(L * 0.8, 20), x = (L - w) / 2, y = b.h + 0.2; far.sign.quad(P(x, y, 0.4), P(x + w, y, 0.4), P(x + w, y + w / 4, 0.4), P(x, y + w / 4, 0.4), [c / SIGN_COLS, 1 - (q + 1) / SIGN_ROWS, (c + 1) / SIGN_COLS, 1 - q / SIGN_ROWS]); far.flat.box(o, r, f, x, x + w, y, y + w / 4, 0.2, 0.39, DARK, 1, 2 | 4 | 8 | 16 | 32); }
+  if (L > 11 && b.floors > 3 && b.name !== 'CITY MALL') { const w = Math.min(L * 0.6, 13), k = b.id % 3, x = (L - w) / 2, y = G + FH * (b.floors > 5 ? 2.2 : 0.9); far.banner.quad(P(x, y, 0.42), P(x + w, y, 0.42), P(x + w, y + w / 2, 0.42), P(x, y + w / 2, 0.42), [k / 4, 0.5, (k + 1) / 4, 1]); near.flat.box(o, r, f, x - 0.06, x + w + 0.06, y - 0.06, y + w / 2 + 0.06, 0.1, 0.41, DARK, 1, 4 | 8 | 16 | 32); }
 }
 
 /** Rain streak: dark where the water starts, fading into the paint below. */

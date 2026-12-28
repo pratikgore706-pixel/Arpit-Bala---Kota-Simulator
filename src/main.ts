@@ -29,7 +29,7 @@ function wire() {
 }
 let last = 0, away = true; const loop = (t: number) => {
   requestAnimationFrame(loop); if (!live) return; const ms = t - last || 16; last = t; const c = performance.now(); g.step(Math.min(0.1, ms / 1000)); const p = g.pace; if (g.paused || g.asleep || document.hidden) { away = true; return; }
-  if (!away && p.frame(ms, performance.now() - c)) g.reel.on = g.e.quality !== 'low'; away = false; p.paint(t);
+  if (!away && p.frame(ms, performance.now() - c)) g.reel.on = g.e.quality === 'medium' || g.e.quality === 'high'; away = false; p.paint(t);
 };
 function fpsKey() { addEventListener('keydown', (e) => { if (e.code !== 'KeyO' || e.repeat || (e.target as HTMLElement)?.tagName === 'INPUT') return; g.set.fps = !g.set.fps; saveSettings(g.set); g.pace.show(g.set.fps); }); if (g.pace.soft) g.ui.toast('Browser graphics card use nahi kar raha. Chrome settings mein "hardware acceleration" on karo.', 'bad', 12000); }
 (async () => {

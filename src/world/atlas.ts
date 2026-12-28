@@ -23,15 +23,17 @@ const SIGNS: [SignKind, string, string, string, string, number][] = [
   ['mess', 'MAA KI RASOI MESS', 'Monthly ₹2600 · Paneer = rumour', '#2e7d32', '#fff59d', 0], ['mess', 'ANNADATA TIFFIN', 'Dal mein sab paani hai', '#d84315', '#fff', 0], ['mess', 'ROYAL MESS', 'Sunday special: expectations', '#4a148c', '#ffd54f', 0], ['xerox', 'IRA XEROX & PRINT', 'Notes · Spiral · Raaz', '#fdd835', '#b71c1c', 1], ['xerox', '₹1 COPY SHOP', 'Handwritten notes (kisi aur ke)', '#fff', '#0d47a1', 1], ['xerox', 'JAIN PHOTOSTAT', 'Color · B/W · Lamination', '#0277bd', '#fff', 0],
   ['kachori', 'RATTU KACHORI WALE', 'कोटा की असली कचौरी · Since 1987', '#b71c1c', '#ffe082', 0], ['kachori', 'JODHPURI NAMKEEN', 'Hing se pyaar', '#ef6c00', '#fff', 0], ['shop', 'SAB MILEGA STORE', 'Jo nahi hai woh kal milega', '#37474f', '#ffd740', 0], ['shop', 'KOTA CYCLE WORKS', 'Puncture · Hawa · Gossip', '#ffee58', '#212121', 1], ['shop', 'LUCKY LAUNDRY', 'Moza akela aaye toh hum zimmedar nahi', '#0097a7', '#fff', 0], ['shop', 'MATTRESS MANDI', 'So jao, syllabus kal dekhenge', '#5d4037', '#fff', 0], ['shop', 'SHREE PROPERTY', 'Room · PG · Commission', '#f5f5f5', '#d84315', 1], ['shop', 'CHASHMA GHAR', 'Number badh gaya?', '#01579b', '#fff', 0],
   ['temple', 'श्री सिद्धि विनायक मंदिर', 'Result ke din bheed rehti hai', '#ff8f00', '#7f0000', 1], ['police', 'KOTA POLICE CHOWKI', 'शिकायत पेटी', '#0d2b6b', '#fff', 0], ['hotel', 'HOTEL PAPA AAYE HAIN', 'Family rooms · Emotional lobby', '#311b92', '#ffe57f', 2], ['hotel', 'HOTEL BLUE LAGOON', 'Couple ID proof mandatory', '#01579b', '#e1f5fe', 2],
-  ['coaching', 'AILAAN · SANKALP', 'Building No. 1', '#0f7a3c', '#fff', 0], ['coaching', 'AILAAN · SAMARTH', 'Doubt counter 3rd floor', '#0f7a3c', '#fff', 0], ['coaching', 'AILAAN · SATYARTH', 'Test hall', '#0f7a3c', '#fff', 0],
+  ['coaching', 'AILAAN · SANKALP', 'Building No. 1', '#0f7a3c', '#fff', 0], ['coaching', 'AILAAN · SAMARTH', 'Doubt counter 3rd floor', '#0f7a3c', '#fff', 0], ['coaching', 'AILAAN · SATYARTH', 'Test hall', '#0f7a3c', '#fff', 0], ['coaching', 'AILAAN · SABAL', 'Lift sirf teachers ke liye', '#0f7a3c', '#fff', 0], ['coaching', 'AILAAN · SAFALYA', 'Safalta ka pata nahi', '#0f7a3c', '#fff', 0], ['coaching', 'AILAAN · SUKALP', 'Batch 1 se batch 97 tak', '#0f7a3c', '#fff', 0], ['coaching', 'AILAAN · SAAVINAY', 'Vinay se baithiye', '#0f7a3c', '#fff', 0], ['coaching', 'AILAAN · SAMAYIK', 'Samay se aaiye', '#0f7a3c', '#fff', 0], ['coaching', 'AILAAN · SAAKAR', 'Sapne saakar, EMI bhi', '#0f7a3c', '#fff', 0], ['coaching', 'CITY MALL', 'Cinema · Food court · AC free hai', '#8f1d2c', '#ffe082', 0], ['cafe', 'WAN MORE SCOOP', 'Ice cream · Ek aur? Haan, ek aur', '#f48fb1', '#4a1530', 1],
 ];
-export const signsOf = (k: string) => SIGNS.map((s, i) => [s, i] as const).filter(([s]) => s[0] === k).map(([, i]) => i);
+export const signsOf = (k: string) => SIGNS.map((s, i) => [s, i] as const).filter(([s, i]) => s[0] === k && i < 60).map(([, i]) => i);
 export const signLit = (i: number) => SIGNS[i][5] === 2 || i % 3 !== 0;
-export const SIGN_COLS = 4, SIGN_ROWS = 16;
+export const SIGN_COLS = 4, SIGN_ROWS = 20;
+/** Sign made for one particular building, or -1. */
+export const signNamed = (n?: string) => (n ? SIGNS.findIndex((s) => s[1] === n) : -1);
 
 export function signAtlas() {
   const W = 512, H = 128, [c, g] = cv(W * SIGN_COLS, H * SIGN_ROWS), [e, f] = cv(W * SIGN_COLS / 2, H * SIGN_ROWS / 2); f.fillStyle = '#000'; f.fillRect(0, 0, e.width, e.height);
-  SIGNS.slice(0, 64).forEach(([, a, b, bg, ink, st], i) => {
+  SIGNS.slice(0, SIGN_COLS * SIGN_ROWS).forEach(([, a, b, bg, ink, st], i) => {
     const x = (i % SIGN_COLS) * W, y = Math.floor(i / SIGN_COLS) * H; g.save(); g.translate(x, y); g.beginPath(); g.rect(0, 0, W, H); g.clip();
     g.fillStyle = bg; g.fillRect(0, 0, W, H); g.textAlign = 'center'; g.textBaseline = 'middle';
     if (st === 0) { const q = g.createLinearGradient(0, 0, 0, H); q.addColorStop(0, 'rgba(255,255,255,.18)'); q.addColorStop(1, 'rgba(0,0,0,.25)'); g.fillStyle = q; g.fillRect(0, 0, W, H); g.fillStyle = ink; g.globalAlpha = .9; g.fillRect(0, H - 34, W, 34); g.globalAlpha = 1; g.fillStyle = ink; g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowOffsetY = 3; fit(g, a, W / 2, 50, W - 40, 66, i % 2 ? FK : FB, '800'); g.shadowColor = 'transparent'; g.fillStyle = bg; fit(g, b, W / 2, H - 15, W - 24, 24, FB, '700'); }

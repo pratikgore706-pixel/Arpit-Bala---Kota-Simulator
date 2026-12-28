@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { lit } from '../gfx/shared';
+import { G, lit } from '../gfx/shared';
 import { MeshoptSimplifier } from 'three/examples/jsm/libs/meshopt_simplifier.module.js';
 import { base, cadence, mixPose, POSES, type Pose } from './pose';
 
@@ -16,7 +16,9 @@ function lighten(o: THREE.SkinnedMesh, card: boolean) {
   LODS.set(g, [g, ...([[n > 24000 ? 0.45 : 1, 0.0035], [n > 24000 ? 0.2 : 0.45, 0.012], [n > 24000 ? 0.05 : 0.16, 0.05]] as const).map(([k, err]) => { if (k === 1) return g; const t = Math.max(300, Math.floor((n * k) / 3) * 3); let r = MeshoptSimplifier.simplify(idx, pos, 3, t, err, card ? [] : ['LockBorder'])[0]; if (r.length > t * 1.5) r = MeshoptSimplifier.simplify(idx, pos, 3, t, err, ['Prune'])[0]; if (r.length > t * 1.5 && !card) r = MeshoptSimplifier.simplifySloppy(idx, pos, 3, null, t, err)[0]; const q = new THREE.BufferGeometry(); for (const a in g.attributes) q.setAttribute(a, g.attributes[a]); if (err < 0.01) { q.morphAttributes = g.morphAttributes; q.morphTargetsRelative = g.morphTargetsRelative; } q.setIndex(new THREE.BufferAttribute(P.count > 65535 ? r : Uint16Array.from(r), 1)); return q; })]);
 }
 const AROUND = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.7);
-export const loadChar = (n: string) => { let p = cache.get(n); if (!p) { const l = new GLTFLoader(); l.setMeshoptDecoder(MeshoptDecoder); p = Promise.all([l.loadAsync(`models/${n}.glb`), MeshoptSimplifier.ready]).then(([g]) => { const seen = new Map<THREE.Material, THREE.Material>(); g.scene.traverse((o: any) => { if (!o.isMesh) return; o.castShadow = !/eye|teeth|tongue|hair$|beard|frame|lens/.test(o.name); o.receiveShadow = true; if (o.isSkinnedMesh) { o.boundingSphere = AROUND; if (!/hair$|eye|teeth|tongue|beard|lash/.test(o.name)) lighten(o, /hair/.test(o.name)); } const m = o.material as THREE.MeshStandardMaterial; if (!seen.has(m)) { if (m.alphaTest > 0) { m.alphaToCoverage = true; m.alphaTest = /beard/.test(m.name) ? (/warden|pappu/.test(n) ? 0.5 : 0.2) : 0.35; m.roughness = 0.9; m.envMapIntensity = 0.3; m.color.multiply(/hairc/.test(m.name) ? new THREE.Color(0.72, 0.68, 0.7) : new THREE.Color(0.8, 0.66, 0.56)); } if (m.name === 'skin') { m.roughness = 0.52; m.normalScale?.set(0.7, 0.7); } if (m.name === 'teeth') { m.color.multiplyScalar(0.3); m.envMapIntensity = 0.2; } if (m.name === 'tongue') m.color.multiplyScalar(0.45); if (m.name === 'lens') { m.color.setRGB(0.012, 0.022, 0.06); m.roughness = 0.08; m.metalness = 0.35; m.envMapIntensity = 1.0; } seen.set(m, lit(m, { skin: m.name === 'skin' })); } }); return { scene: g.scene }; }); cache.set(n, p); } return p; };
+/** Half size textures for computers with little memory. */
+async function shrink(o: THREE.Object3D) { const all = new Set<THREE.Texture>(); o.traverse((m: any) => { if (m.isMesh) for (const v of Object.values(m.material)) if ((v as THREE.Texture)?.isTexture) all.add(v as THREE.Texture); }); await Promise.all([...all].map(async (t) => { const i = t.image as ImageBitmap; if (i?.width >= 512 && i.height >= 512) { t.image = await createImageBitmap(i, { resizeWidth: i.width >> 1, resizeHeight: i.height >> 1, resizeQuality: 'medium', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); t.needsUpdate = true; } })); }
+export const loadChar = (n: string) => { let p = cache.get(n); if (!p) { const l = new GLTFLoader(); l.setMeshoptDecoder(MeshoptDecoder); p = Promise.all([l.loadAsync(`models/${n}.glb`), MeshoptSimplifier.ready]).then(async ([g]) => { if (G.small) await shrink(g.scene); const seen = new Map<THREE.Material, THREE.Material>(); g.scene.traverse((o: any) => { if (!o.isMesh) return; o.castShadow = !/eye|teeth|tongue|hair$|beard|frame|lens/.test(o.name); o.receiveShadow = true; if (o.isSkinnedMesh) { o.boundingSphere = AROUND; if (!/hair$|eye|teeth|tongue|beard|lash/.test(o.name)) lighten(o, /hair/.test(o.name)); } const m = o.material as THREE.MeshStandardMaterial; if (!seen.has(m)) { if (m.alphaTest > 0) { m.alphaToCoverage = true; m.alphaTest = /beard/.test(m.name) ? (/warden|pappu/.test(n) ? 0.5 : 0.2) : 0.35; m.roughness = 0.9; m.envMapIntensity = 0.3; m.color.multiply(/hairc/.test(m.name) ? new THREE.Color(0.72, 0.68, 0.7) : new THREE.Color(0.8, 0.66, 0.56)); } if (m.name === 'skin') { m.roughness = 0.52; m.normalScale?.set(0.7, 0.7); } if (m.name === 'teeth') { m.color.multiplyScalar(0.3); m.envMapIntensity = 0.2; } if (m.name === 'tongue') m.color.multiplyScalar(0.45); if (m.name === 'lens') { m.color.setRGB(0.012, 0.022, 0.06); m.roughness = 0.08; m.metalness = 0.35; m.envMapIntensity = 1.0; } seen.set(m, lit(m, { skin: m.name === 'skin' })); } }); return { scene: g.scene }; }); cache.set(n, p); } return p; };
 
 const FROM: Record<string, [number, number, number]> = { stud1_lo: [0.055, 0.36, 0.16], girl1_lo: [0.055, 0.36, 0.16], stud2_lo: [0.58, 0.33, 0.07], golu_lo: [0.58, 0.33, 0.07] }, CLOTH = ['#b23a2e', '#2f5d8c', '#e8e2d2', '#7a4a86', '#d98f2b', '#3f7f7a', '#c2577a', '#3a3f4a', '#8aa04a', '#9fb7cc'], dyed = new Map<string, THREE.Material>();
 /** Gives a passer-by a shirt colour of their own. */
@@ -35,7 +37,9 @@ export class Character {
     this.restHip = this.rest['upperleg01_L'].y; this.toe = this.rest['toe1-1_L']?.z - this.rest['foot_L'].z || 0.15;
   }
   /** How much of a person is drawn at a distance: fewer triangles, then no lashes and loose hair, then no shadow. Far people are left out of road reflections (layer 1). */
+  static scale = 1;
   lod(d: number) {
+    if (d > 4) d *= Character.scale;
     const k = d < 3 ? 0 : d < 9 ? 1 : d < 13 ? 2 : d < 24 ? 3 : d < 30 ? 4 : 5; if (k === this.lodAt) return; this.lodAt = k; const g = k < 2 ? k : k === 2 ? 1 : k === 3 ? 2 : 3;
     for (const { m, cast, fine, g: l } of this.parts) { m.visible = k < 2 || (k < 4 ? fine > 10 : fine > 24); m.castShadow = cast && k < 5 && !this.noShadow; if (l) m.geometry = l[g]; m.layers.set(k < 4 && fine > 24 ? 0 : 1); }
   }
@@ -81,7 +85,7 @@ export class Character {
   }
   /** world position of a joint */
   joint(b: string, out = V()) { const o = this.bones[b]; o.updateWorldMatrix(true, false); return out.setFromMatrixPosition(o.matrixWorld); }
-  startRagdoll(vel: THREE.Vector3, spin = 1) { this.obj.updateMatrixWorld(true); this.rag = new Ragdoll(this, vel, spin); }
+  startRagdoll(vel: THREE.Vector3, spin = 1) { this.obj.updateMatrixWorld(true); this.rag = new Ragdoll(this, vel, spin); if (this.obj.position.y > 0.4) this.rag.floor = this.obj.position.y - 0.05; }
   stopRagdoll() { this.rag = null; this.recover = 0.7; }
 }
 
@@ -89,11 +93,11 @@ export class Character {
 const RP = ['head', 'neck01', 'upperarm01_L', 'upperarm01_R', 'lowerarm01_L', 'lowerarm01_R', 'wrist_L', 'wrist_R', 'upperleg01_L', 'upperleg01_R', 'lowerleg01_L', 'lowerleg01_R', 'foot_L', 'foot_R'];
 const RC: [number, number, number][] = [[0, 1, 1], [1, 2, 1], [1, 3, 1], [2, 3, 1], [2, 8, 1], [3, 9, 1], [2, 9, 1], [3, 8, 1], [8, 9, 1], [1, 8, 1], [1, 9, 1], [2, 4, 1], [4, 6, 1], [3, 5, 1], [5, 7, 1], [8, 10, 1], [10, 12, 1], [9, 11, 1], [11, 13, 1], [0, 2, 0.5], [0, 3, 0.5], [4, 5, 0.05], [10, 11, 0.12], [6, 1, 0.02], [7, 1, 0.02], [12, 1, 0.03], [13, 1, 0.03]];
 export class Ragdoll {
-  p: THREE.Vector3[] = []; o: THREE.Vector3[] = []; L: number[] = []; age = 0; collide?: (p: THREE.Vector3, r: number) => unknown; onHit?: (v: number, p: THREE.Vector3) => void; still = 0; private hitCd = 0;
+  p: THREE.Vector3[] = []; o: THREE.Vector3[] = []; L: number[] = []; age = 0; collide?: (p: THREE.Vector3, r: number) => unknown; onHit?: (v: number, p: THREE.Vector3) => void; still = 0; /** height of the floor it falls on */ floor = 0; private hitCd = 0;
   constructor(c: Character, vel: THREE.Vector3, spin: number) { const com = c.obj.position.clone().add(new THREE.Vector3(0, 1, 0)); for (const b of RP) { const w = c.pos[b].clone().applyMatrix4(c.obj.matrixWorld); this.p.push(w); const r = w.clone().sub(com), v = vel.clone().add(new THREE.Vector3().crossVectors(new THREE.Vector3(vel.z, 0, -vel.x).normalize().multiplyScalar(3.5 * spin), r)).add(new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.5, Math.random() - 0.5)); this.o.push(w.clone().addScaledVector(v, -1 / 120)); } this.L = RC.map(([a, b]) => c.rest[RP[a]].distanceTo(c.rest[RP[b]])); }
   step(dt: number) {
     this.age += dt; this.hitCd -= dt; const n = Math.max(1, Math.min(4, Math.round(dt * 120))); let mv = 0; for (let s = 0; s < n; s++) { this.p.forEach((p, i) => { const o = this.o[i], vx = (p.x - o.x) * 0.999, vy = (p.y - o.y) * 0.999, vz = (p.z - o.z) * 0.999; o.copy(p); p.x += vx; p.y += vy - 9.8 / 14400; p.z += vz; mv += Math.hypot(vx, vy, vz); });
-      for (let it = 0; it < 7; it++) { RC.forEach(([a, b, k], i) => { const A = this.p[a], B = this.p[b], d = v1.copy(B).sub(A), l = d.length() || 1e-4, L = this.L[i]; if (k < 0.2 && l > L * (k < 0.04 ? 0.45 : 0.6)) return; const e = ((l - L * (k < 0.2 ? 0.6 : 1)) / l) * 0.5 * Math.min(1, k * (k < 0.2 ? 4 : 1)); A.addScaledVector(d, e); B.addScaledVector(d, -e); }); this.p.forEach((p, i) => { const r = i === 0 ? 0.13 : i < 4 ? 0.12 : 0.07; if (p.y < r + 0.04) { const o = this.o[i], imp = (o.y - p.y) * 120; if (it === 0 && imp > 2.2 && this.hitCd < 0) { this.hitCd = 0.15; this.onHit?.(imp, p); } p.y = r + 0.04; o.y = p.y + (o.y - p.y) * -0.25; o.x += (p.x - o.x) * 0.09; o.z += (p.z - o.z) * 0.09; } }); }
+      for (let it = 0; it < 7; it++) { RC.forEach(([a, b, k], i) => { const A = this.p[a], B = this.p[b], d = v1.copy(B).sub(A), l = d.length() || 1e-4, L = this.L[i]; if (k < 0.2 && l > L * (k < 0.04 ? 0.45 : 0.6)) return; const e = ((l - L * (k < 0.2 ? 0.6 : 1)) / l) * 0.5 * Math.min(1, k * (k < 0.2 ? 4 : 1)); A.addScaledVector(d, e); B.addScaledVector(d, -e); }); this.p.forEach((p, i) => { const r = i === 0 ? 0.13 : i < 4 ? 0.12 : 0.07; if (p.y < r + 0.04 + this.floor) { const o = this.o[i], imp = (o.y - p.y) * 120; if (it === 0 && imp > 2.2 && this.hitCd < 0) { this.hitCd = 0.15; this.onHit?.(imp, p); } p.y = r + 0.04 + this.floor; o.y = p.y + (o.y - p.y) * -0.25; o.x += (p.x - o.x) * 0.09; o.z += (p.z - o.z) * 0.09; } }); }
       if (this.collide) for (const i of [0, 1, 8, 9, 6, 7, 12, 13]) this.collide(this.p[i], 0.14); } this.still = mv / n / 14 < 0.0012 ? this.still + dt : 0;
   }
   centre(o = V()) { return o.copy(this.p[8]).add(this.p[9]).multiplyScalar(0.5); }

@@ -1,6 +1,6 @@
 /** Everything that is saved between visits. */
 export type State = { v: 1; level: number; task: number; josh: number; saans: number; dimaag: number; izzat: number; cash: number; ira: number; sutte: number; total: number; hour: number; flags: Record<string, number>; bill: number; smoked: number; memes: string[]; ending: string; best: Record<string, number> };
-export type Settings = { quality: 'auto' | 'low' | 'medium' | 'high'; vol: number; music: number; sens: number; beep: boolean; fps: boolean };
+export type Settings = { quality: 'auto' | 'lite' | 'low' | 'medium' | 'high'; vol: number; music: number; sens: number; beep: boolean; fps: boolean };
 export const fresh = (): State => ({ v: 1, level: 0, task: 0, josh: 60, saans: 90, dimaag: 25, izzat: 30, cash: 500, ira: 0, sutte: 5, total: 0, hour: 2, flags: {}, bill: 0, smoked: 0, memes: [], ending: '', best: {} });
 const K = 'sbh-save', S = 'sbh-set';
 const get = <T,>(k: string): T | null => { try { return JSON.parse(localStorage.getItem(k) ?? 'null'); } catch { return null; } };

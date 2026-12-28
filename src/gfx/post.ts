@@ -37,12 +37,12 @@ export class Post {
       col+=(h(gl_FragCoord.xy+fract(time)*91.7)-.5)*grain; col*=1.-fade; gl_FragColor=vec4(clamp(col,0.,1.),1.); }`,
     { t: null, bl: null, ao: null, res: new THREE.Vector2(), time: 0, exposure: 1.5, bloom: 0.75, aoOn: 1, sat: 1.12, vig: 0.5, sutta: 0, hurt: 0, fade: 0, grain: 0.028, ca: 0.004, warm: 0.5, con: 1.13 });
   constructor(private r: THREE.WebGLRenderer) { this.qs.add(this.quad); this.quad.frustumCulled = false; }
-  resize(w: number, h: number, samples: number, ao: boolean) {
+  resize(w: number, h: number, samples: number, ao: boolean, lite = false) {
     for (const t of [this.scene, this.ao, this.ao2, ...this.mips]) t?.dispose();
     const o = { type: THREE.HalfFloatType, depthBuffer: false } as const;
     const dt = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
     this.scene = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples, depthTexture: dt });
-    this.mips = []; let a = w, b = h; for (let i = 0; i < 6; i++) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); this.mips.push(new THREE.WebGLRenderTarget(a, b, o)); }
+    this.mips = []; let a = lite ? w >> 1 : w, b = lite ? h >> 1 : h; for (let i = 0; i < (lite ? 4 : 6); i++) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); this.mips.push(new THREE.WebGLRenderTarget(a, b, o)); }
     this.ao = new THREE.WebGLRenderTarget(w >> 1, h >> 1, o); this.ao2 = new THREE.WebGLRenderTarget(w >> 1, h >> 1, o);
     this.comp.uniforms.aoOn.value = ao ? 1 : 0; this.comp.uniforms.res.value.set(w, h);
   }

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 /** Uniforms every lit material shares. */
-export const G = {
+export const G = { /** little memory: keep textures small */ small: false,
   gridA: { value: null as THREE.Texture | null },
   gridB: { value: null as THREE.Texture | null },
   gridRect: { value: new THREE.Vector4(0, 0, 1, 1) }, // centre xz, size, unused
