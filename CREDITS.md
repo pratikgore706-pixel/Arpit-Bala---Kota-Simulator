@@ -5,6 +5,7 @@ Everything in this repository must be allowed in a commercial product. Add a lin
 | What | Source | Licence | Credit needed |
 |---|---|---|---|
 | Street, building and place data for Kota | OpenStreetMap contributors, via Overture Maps Foundation (also Google Open Buildings and Microsoft footprints) | ODbL 1.0 / CDLA / CC BY 4.0 | Yes: "© OpenStreetMap contributors, Overture Maps Foundation", shown in the game. A changed copy of the database must stay under ODbL |
+| Names of hostels, messes, shops, temples and parks | Overture Maps Places, about 60 checked by hand, and local knowledge. Painted in the game's own lettering, no logos copied. The businesses have not endorsed this fan-made parody | CDLA-Permissive-2.0 for the Overture part | Names used only to show where places are |
 | Building heights and the outlines of houses missing from the map | Open Buildings 2.5D Temporal (2023), Google Research | CC BY 4.0 | Yes: "Open Buildings, Google Research (CC BY 4.0)", shown on the map and the credits page |
 | Base human body shape used to build the characters | MakeHuman core assets | CC0 | No |
 | Surface textures | Poly Haven, ambientCG | CC0 | No |

@@ -1,13 +1,15 @@
 /** Real names of the areas and places on the map, at their real positions. Brand names are changed on purpose. */
 export const AREAS: [string, string, number, number, number][] = [
   // name, Hindi, x, z, radius in metres used to say which area you are in
-  ['Rajeev Gandhi Nagar', 'राजीव गांधी नगर', 90, 20, 330], ['New Rajeev Gandhi Nagar', 'न्यू राजीव गांधी नगर', 60, -960, 260], ['Indra Vihar', 'इंद्रा विहार', -480, -700, 330], ['Talwandi', 'तलवंडी', -800, -1330, 360], ['Mahaveer Nagar', 'महावीर नगर', -800, 60, 420], ['Indraprastha Industrial Area', 'इंद्रप्रस्थ इंडस्ट्रियल एरिया', 790, -560, 420], ['Vigyan Nagar', 'विज्ञान नगर', 880, -1470, 330], ['Jawahar Nagar', 'जवाहर नगर', -330, -1470, 230], ['Keshavpura', 'केशवपुरा', -1130, -760, 260], ['City Park', 'सिटी पार्क', 70, -400, 270], ['Gobariya Bawdi', 'गोबरिया बावड़ी', 620, 480, 260], ['Mahaveer Nagar First', 'महावीर नगर प्रथम', -330, 480, 260],
+  ['Rajeev Gandhi Nagar', 'राजीव गांधी नगर', 90, 20, 330], ['New Rajeev Gandhi Nagar', 'न्यू राजीव गांधी नगर', 60, -960, 260], ['Indra Vihar', 'इंद्रा विहार', -480, -700, 330], ['Talwandi', 'तलवंडी', -800, -1330, 360], ['Mahaveer Nagar', 'महावीर नगर', -800, 60, 420], ['Indraprastha Industrial Area', 'इंद्रप्रस्थ इंडस्ट्रियल एरिया', 790, -560, 420], ['Vigyan Nagar', 'विज्ञान नगर', 880, -1470, 330], ['Jawahar Nagar', 'जवाहर नगर', -330, -1470, 230], ['Keshavpura', 'केशवपुरा', -1130, -760, 260], ['Oxygen Park', 'ऑक्सीजोन सिटी पार्क', 70, -400, 270], ['Gobariya Bawdi', 'गोबरिया बावड़ी', 620, 480, 260], ['Mahaveer Nagar First', 'महावीर नगर प्रथम', -330, 480, 260],
 ];
-export type Pin = [string, number, number, 'coach' | 'spot' | 'food'];
+export type Pin = [string, number, number, 'coach' | 'spot' | 'food' | 'temple'];
 export const PINS: Pin[] = [
   ['AILAAN Sankalp', -433, -134, 'coach'], ['AILAAN Samarth', -432, -285, 'coach'], ['AILAAN Sabal', -385, -318, 'coach'], ['AILAAN Safalya', -375, -28, 'coach'], ['AILAAN Sukalp', -140, -814, 'coach'], ['AILAAN Saavinay', -255, -928, 'coach'], ['AILAAN Samayik', -176, -1308, 'coach'],
-  ['City Mall', 570, -109, 'spot'], ['Commerce College', 42, -1215, 'spot'], ['Talwandi Circle', -920, -1125, 'spot'], ['Fountain Circle', -330, 584, 'spot'], ['Global School', -226, -1009, 'spot'], ['Cine Mall', 492, -623, 'spot'], ['Radha Krishna Mandir', -731, -1395, 'spot'],
-  ['Swastik Park', -229, 12, 'spot'], ['Wan More Scoop', -95, 10, 'food'],
+  ['City Mall', 570, -109, 'spot'], ['Commerce College', 42, -1215, 'spot'], ['Talwandi Circle', -920, -1125, 'spot'], ['Fountain Circle', -330, 584, 'spot'], ['Global School', -226, -1009, 'spot'], ['Cine Mall', 492, -623, 'spot'], ['Radha Krishna Mandir', -717, -1405, 'temple'], ['AILAAN Saakar', 331, -342, 'coach'], ['Rizzonance', 606, -268, 'coach'],
+  ['Sidheshwar Mahadev Mandir', -76, -39, 'temple'], ['Shri Das Hanuman Mandir', -300, -45, 'temple'], ['Purneshwer Mahadev Mandir', 483, -454, 'temple'], ['IL Temple', -82, -649, 'temple'], ['Gurdwara Guru Nanak Darbar', -172, -485, 'temple'], ['Mahakali Mandir', 515, 489, 'temple'], ['Chauth Mata Mandir', 216, 531, 'temple'], ['Satyanarayan Mandir', -347, 173, 'temple'], ['Jain Mandir', 332, 189, 'temple'], ['Shiv Mandir', -584, -1422, 'temple'], ['Prem Shivalaya', 49, -785, 'temple'], ['Pashupatinath Mandir', 2, -1323, 'temple'], ["St. Mary's Church", -652, -1344, 'temple'],
+  ['Roongta Park', 47, 32, 'spot'], ['Sidheshwar Park', -60, -30, 'spot'], ['Tree Man', 28, -620, 'spot'], ['Knowledge is Freedom', 180, -606, 'spot'], ['Glass House', 50, -287, 'spot'], ['Inverted Pyramid', 98, -150, 'spot'], ['Bird Aviary', 191, -419, 'spot'], ['Art Hill', -36, -554, 'spot'], ['Amphitheatre', 130, -504, 'spot'], ['Oxygen Park Main Gate', 197, -713, 'spot'],
+  ['Swastik Park', -229, 12, 'spot'], ['One More Scoop', -95, 6, 'food'],
 ];
 /** Map name to the name on our boards, English and Hindi. */
 export const ROADS: Record<string, [string, string]> = {

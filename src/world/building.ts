@@ -1,11 +1,15 @@
 import { Buf, hex, rng } from './geo';
 import { INTERIOR, SIGN_COLS, SIGN_ROWS, signNamed, signsOf, signLit } from './atlas';
+import { BOARD, NameBuf } from './boards';
+import { mandir } from './mandir';
 import type { Lamp } from '../gfx/lightgrid';
 import * as THREE from 'three';
 
-export type Bld = { id: number; kind: string; floors: number; shops: string[]; fr: number; pts: Float32Array; name?: string; cx: number; cz: number; r: number; h: number; keep?: { x: number; z: number; ry: number; kind: string }[]; doors: { x: number; z: number; nx: number; nz: number; kind: string; sign: number; label: string }[] };
-export type Bufs = Record<'wall' | 'flat' | 'win' | 'rail' | 'sign' | 'shutter' | 'inner' | 'tin' | 'brick' | 'banner' | 'ad', Buf>;
-export const newBufs = (): Bufs => ({ wall: new Buf(), flat: new Buf(), win: new Buf(), rail: new Buf(), sign: new Buf(), shutter: new Buf(), inner: new Buf(), tin: new Buf(), brick: new Buf(), banner: new Buf(), ad: new Buf() });
+export type Bld = { id: number; kind: string; floors: number; shops: string[]; fr: number; pts: Float32Array; name?: string; /** real names on the ground floor, in the order of `shops` */ shopNames?: string[]; /** carries a real name, so nothing bad may happen here */ real?: boolean; /** a made-up place of the story, with its own board */ story?: boolean; /** school or coaching, or whose temple */ sub?: string; /** which way the street is */ face?: number[]; cx: number; cz: number; r: number; h: number; keep?: { x: number; z: number; ry: number; kind: string }[]; doors: { x: number; z: number; nx: number; nz: number; kind: string; sign: number; label: string }[] };
+export type Bufs = Record<'wall' | 'flat' | 'win' | 'rail' | 'sign' | 'shutter' | 'inner' | 'tin' | 'brick' | 'banner' | 'ad' | 'name', Buf>;
+/** Well-known buildings in their real colours: walls, trim, accent and whether the front is the modern kind. */
+const REAL: Record<string, [string, string, string, boolean]> = { 'Ninja Hostel': ['#d8b68c', '#6d5140', '#7d5f4d', true], 'AILAAN · SAAKAR': ['#d2ab84', '#8d3a30', '#3c84b4', true], 'Country Inn & Suites by Radisson': ['#efe5d0', '#c9b48e', '#5a7c98', true], 'CITY MALL': ['#9a9fa5', '#4a5560', '#1f5fa8', true], 'Sobhagya Girls Hostel': ['#ead6b4', '#9b3a4c', '#a8485a', false], 'Hotel Hallmark': ['#df7f35', '#a83224', '#3f7fae', true], 'SRS Villa': ['#efe9dd', '#6b4a3a', '#7a4636', true] };
+export const newBufs = (): Bufs => ({ wall: new Buf(), flat: new Buf(), win: new Buf(), rail: new Buf(), sign: new Buf(), shutter: new Buf(), inner: new Buf(), tin: new Buf(), brick: new Buf(), banner: new Buf(), ad: new Buf(), name: new NameBuf() });
 
 const PAINT = ['#e8dcc0', '#e6e0d2', '#dcc9a6', '#d9a66b', '#dfc3ae', '#c4d0c6', '#bccbd4', '#e9e3d2', '#cf9a84', '#ddd3bd', '#e6d199', '#b7c6b2', '#d2d4d0', '#d8a06c', '#9db7b6', '#efe6d2', '#b8715a', '#d8c6a5'].map(hex);
 const TRIM = ['#8a2f22', '#ffffff', '#2c5e6e', '#6b3f22', '#b5531f', '#31506e', '#4d6b3a', '#f7f0dc'].map(hex);
@@ -20,8 +24,11 @@ export function tint(b: Bld): number[] { const col = PAINT[Math.floor(rng(b.id +
 /** Builds one house, hostel or institute from its footprint. `near` collects detail that is only drawn close by. */
 export function building(b: Bld, far: Bufs, near: Bufs, lamps: Lamp[]) {
   if (b.kind === 'plain') return plain(b, far);
-  const R = rng(b.id + 11), n = b.pts.length / 2, col = PAINT[Math.floor(R() * PAINT.length)], tr = TRIM[Math.floor(R() * TRIM.length)], unpainted = b.kind === 'house' && R() < 0.12;
-  const coach = b.kind === 'coaching', host = b.kind === 'hostel' || b.kind === 'hotel', G = b.kind === 'hospital' ? 3.8 : coach ? 4 : 3.3, H = b.h, own = signNamed(b.name), modern = host && b.floors > 3 && S0(b.id) < 0.68, acc = b.name?.startsWith('AILAAN') ? hex('#12693a') : b.name === 'CITY MALL' ? hex('#8f1d2c') : ACCENT[Math.floor(S0(b.id + 5) * ACCENT.length)], body = coach ? (own >= 0 ? hex('#eceeea') : R() < 0.75 ? hex('#e2ddd0') : PALE[b.id % PALE.length]) : modern ? PALE[Math.floor(S0(b.id + 9) * PALE.length)] : col;
+  if (b.kind === 'temple') return mandir(b, far, near, lamps);
+  const names = far.name as NameBuf, sheet = (s: number) => (s >= BOARD ? names : far.sign), uvOf = (s: number) => { if (s >= BOARD) return names.uv(s); const c = s % SIGN_COLS, q = Math.floor(s / SIGN_COLS); return [c / SIGN_COLS, 1 - (q + 1) / SIGN_ROWS, (c + 1) / SIGN_COLS, 1 - q / SIGN_ROWS]; }, shine = (s: number) => s >= BOARD || signLit(s);
+  const R = rng(b.id + 11), n = b.pts.length / 2, col = PAINT[Math.floor(R() * PAINT.length)]; let tr = TRIM[Math.floor(R() * TRIM.length)]; const unpainted = b.kind === 'house' && R() < 0.12;
+  const coach = b.kind === 'coaching', host = b.kind === 'hostel' || b.kind === 'hotel', G = b.kind === 'hospital' ? 3.8 : coach ? 4 : 3.3, H = b.h, own = (b.real || b.story) && b.name && !b.name.startsWith('AILAAN') && signNamed(b.name) < 0 ? names.put(b.sub ?? b.kind, b.name, b.id, b.cx, b.cz) : signNamed(b.name); let modern = host && b.floors > 3 && S0(b.id) < 0.68, acc = b.name?.startsWith('AILAAN') ? hex('#12693a') : b.name === 'CITY MALL' ? hex('#8f1d2c') : ACCENT[Math.floor(S0(b.id + 5) * ACCENT.length)], body = coach ? (own >= 0 ? hex('#eceeea') : R() < 0.75 ? hex('#e2ddd0') : PALE[b.id % PALE.length]) : modern ? PALE[Math.floor(S0(b.id + 9) * PALE.length)] : col;
+  const real = REAL[b.name ?? '']; if (real) { body = hex(real[0]); tr = hex(real[1]); acc = hex(real[2]); if (host) modern = real[3]; }
   const wallB = unpainted ? far.brick : far.wall; const wc = unpainted ? [0.85, 0.8, 0.78] : body; const band = R() < 0.45, plinth = 0.45;
   const S2 = rng(b.id + 7351); b.keep = [];
   const streets: number[] = [];
@@ -40,14 +47,14 @@ export function building(b: Bld, far: Bufs, near: Bufs, lamps: Lamp[]) {
       continue;
     }
     // ---------- street front
-    const bays = Math.max(1, Math.round(L / (coach ? 3.4 : 3))), bw = L / bays, shopN = b.shops.length ? Math.min(bays, Math.max(b.shops.length, Math.round(bays * 0.7))) : 0, first = streets.length === 1;
+    const bays = Math.max(1, Math.round(L / (coach ? 3.4 : 3))), bw = L / bays, shopN = b.shopNames?.length ? Math.min(bays, b.shops.length) : b.shops.length ? Math.min(bays, Math.max(b.shops.length, Math.round(bays * 0.7))) : 0, first = streets.length === 1;
     const signs: number[] = [];
     // ground floor
     const open = R() < 0.75; let entry = -1; if (!shopN || shopN < bays) entry = shopN ? bays - 1 : Math.floor(R() * bays);
     for (let q = 0; q < bays; q++) {
       const a = q * bw, z = a + bw; const isShop = q < shopN && q !== entry;
       if (isShop) {
-        const kind = b.shops[q % b.shops.length], pool = signsOf(kind), sg = own >= 0 && !coach ? own : pool.length ? pool[Math.floor(R() * pool.length)] : signsOf('shop')[Math.floor(R() * 6)], up = own >= 0 || R() < (kind === 'medical' || kind === 'cafe' || kind === 'food' || kind === 'kachori' || kind === 'mess' ? 0.75 : 0.42), s0 = a + 0.18, s1 = z - 0.18, y1 = 2.65;
+        const kind = b.shops[q % b.shops.length], pool = signsOf(kind), nm = b.shopNames?.[q % b.shops.length], sg = nm ? names.put(kind, nm, b.id + q * 7, b.cx, b.cz) : own >= 0 && own < BOARD && !coach ? own : pool.length ? pool[Math.floor(R() * pool.length)] : signsOf('shop')[Math.floor(R() * 6)], up = (!!nm && !!R()) || own >= 0 || R() < (kind === 'medical' || kind === 'cafe' || kind === 'food' || kind === 'kachori' || kind === 'mess' ? 0.75 : 0.42), s0 = a + 0.18, s1 = z - 0.18, y1 = 2.65;
         wall(a, s0, 0, G); wall(s1, z, 0, G); wall(s0, s1, y1, G); wall(s0, s1, 0, 0.22, GREY);
         far.shutter.quad(P(s0, 0.22, -0.12), P(s1, 0.22, -0.12), P(s1, up ? 0.22 : y1, -0.12), P(s0, up ? 0.22 : y1, -0.12), [0, 0, (s1 - s0) / 1.4, 1.7], TRIM[Math.floor(R() * TRIM.length)].map((v) => 0.25 + v * 0.7));
         if (up) { // lit room behind the shutter line
@@ -61,18 +68,18 @@ export function building(b: Bld, far: Bufs, near: Bufs, lamps: Lamp[]) {
           const c = P((s0 + s1) / 2, 0, 0.9); lamps.push({ x: c[0], y: 2.4, z: c[2], color: new THREE.Color(1, 0.86, 0.62), power: 0.95, radius: 6.5, dir: [f[0], f[1]], w: 1 });
         }
         if (!signs.includes(sg)) signs.push(sg);
-        const c = sg % SIGN_COLS, rr = Math.floor(sg / SIGN_COLS), uv = [c / SIGN_COLS, 1 - (rr + 1) / SIGN_ROWS, (c + 1) / SIGN_COLS, 1 - rr / SIGN_ROWS];
-        const sw = Math.min(s1 - s0 + 0.24, 4.2), sx = (s0 + s1) / 2; far.sign.quad(P(sx - sw / 2, 2.72, 0.2), P(sx + sw / 2, 2.72, 0.2), P(sx + sw / 2, 2.72 + sw / 4, 0.2), P(sx - sw / 2, 2.72 + sw / 4, 0.2), uv); near.flat.box(o, r, f, sx - sw / 2, sx + sw / 2, 2.72, 2.72 + sw / 4, 0.02, 0.19, DARK, 1, 2 | 4 | 8 | 16 | 32);
-        if (signLit(sg) && !up) { const p = P(sx, 0, 0.8); lamps.push({ x: p[0], y: 3, z: p[2], color: new THREE.Color(1, 0.8, 0.55), power: 0.35, radius: 4.5, dir: [f[0], f[1]], w: 1, flicker: R() < 0.12 ? 0.6 + R() : 0 }); }
-        if (R() < 0.5) { const yy = 2.68, d = 1.1 + R() * 0.5, cc = TRIM[Math.floor(R() * TRIM.length)]; near.tin.quad(P(s0 - 0.1, yy - 0.35, d), P(s1 + 0.1, yy - 0.35, d), P(s1 + 0.1, yy, 0.05), P(s0 - 0.1, yy, 0.05), [0, 0, (s1 - s0) / 1.2, 1], cc.map((v) => 0.3 + v * 0.7)); near.tin.quad(P(s0 - 0.1, yy, 0.04), P(s1 + 0.1, yy, 0.04), P(s1 + 0.1, yy - 0.36, d - 0.01), P(s0 - 0.1, yy - 0.36, d - 0.01), [0, 0, (s1 - s0) / 1.2, 1], [0.35, 0.33, 0.3]); near.flat.tube(P(s0, yy - 0.35, d - 0.05), P(s0, 1.5, 0.05), 0.02, DARK); near.flat.tube(P(s1, yy - 0.35, d - 0.05), P(s1, 1.5, 0.05), 0.02, DARK); }
+        const uv = uvOf(sg);
+        const sw = Math.min(s1 - s0 + 0.24, 3.5), sy = 2.47, sh = Math.min(sw / 4, 0.72), sx = (s0 + s1) / 2; sheet(sg).quad(P(sx - sw / 2, sy, 0.27), P(sx + sw / 2, sy, 0.27), P(sx + sw / 2, sy + sh, 0.27), P(sx - sw / 2, sy + sh, 0.27), uv); near.flat.box(o, r, f, sx - sw / 2, sx + sw / 2, sy, sy + sh, 0.02, 0.26, DARK, 1, 2 | 4 | 8 | 16 | 32);
+        if (shine(sg) && !up) { const p = P(sx, 0, 0.8); lamps.push({ x: p[0], y: 3, z: p[2], color: new THREE.Color(1, 0.8, 0.55), power: 0.35, radius: 4.5, dir: [f[0], f[1]], w: 1, flicker: R() < 0.12 ? 0.6 + R() : 0 }); }
+        if (R() < 0.5) { const yy = 2.45, d = 1.1 + R() * 0.5, cc = TRIM[Math.floor(R() * TRIM.length)]; near.tin.quad(P(s0 - 0.1, yy - 0.35, d), P(s1 + 0.1, yy - 0.35, d), P(s1 + 0.1, yy, 0.05), P(s0 - 0.1, yy, 0.05), [0, 0, (s1 - s0) / 1.2, 1], cc.map((v) => 0.3 + v * 0.7)); near.tin.quad(P(s0 - 0.1, yy, 0.04), P(s1 + 0.1, yy, 0.04), P(s1 + 0.1, yy - 0.36, d - 0.01), P(s0 - 0.1, yy - 0.36, d - 0.01), [0, 0, (s1 - s0) / 1.2, 1], [0.35, 0.33, 0.3]); near.flat.tube(P(s0, yy - 0.35, d - 0.05), P(s0, 1.5, 0.05), 0.02, DARK); near.flat.tube(P(s1, yy - 0.35, d - 0.05), P(s1, 1.5, 0.05), 0.02, DARK); }
         near.wall.box(o, r, f, s0, s1, 0, 0.22, 0, 0.35, GREY.map((v) => v * 1.0), 0.33, 1 | 4 | 8 | 16);
-        const d = P((s0 + s1) / 2, 0, 0.6); b.doors.push({ x: d[0], z: d[2], nx: f[0], nz: f[1], kind, sign: sg, label: '' });
+        const d = P((s0 + s1) / 2, 0, 0.6); b.doors.push({ x: d[0], z: d[2], nx: f[0], nz: f[1], kind, sign: sg, label: nm ?? (own >= BOARD ? b.name! : '') });
       } else if (q === entry) {
         const m = (a + z) / 2, dw = coach ? 1.3 : 0.7, y1 = coach ? 2.9 : 2.3; wall(a, m - dw, 0, G); wall(m + dw, z, 0, G); wall(m - dw, m + dw, y1, G);
         const lit = host || coach; if (lit) { const i = INTERIOR[coach ? 'coaching' : 'hostel'], uv = [(i % 4) / 4 + 0.004, 1 - ((i >> 2) + 1) / 4 + 0.004, ((i % 4) + 1) / 4 - 0.004, 1 - (i >> 2) / 4 - 0.004], w = [uv[0] + 0.12, uv[3] - 0.012, uv[0] + 0.124, uv[3] - 0.006], B = far.inner; B.quad(P(m - dw, 0.1, -1.6), P(m + dw, 0.1, -1.6), P(m + dw, y1, -1.6), P(m - dw, y1, -1.6), uv); const N = 0.22, c0 = [0.72, 0.69, 0.62], c1 = coach ? [0.1, 0.32, 0.5] : [0.42, 0.13, 0.08], frame = R; for (const q of [-1, 1]) { const x = m + q * dw, side = (y0: number, y2: number, z0: number, z1: number, cc: number[], off = 0) => { const X = x - q * off; q < 0 ? far.wall.quad(P(X, y0, z1), P(X, y0, z0), P(X, y2, z0), P(X, y2, z1), [0, 0, 0.4, 0.3], cc) : far.wall.quad(P(X, y0, z0), P(X, y0, z1), P(X, y2, z1), P(X, y2, z0), [0, 0, 0.4, 0.3], cc); }; side(0, 1.15, -1.6, 0, c1); side(1.15, 1.2, -1.6, 0, [0.05, 0.05, 0.05]); side(1.2, y1, -1.6, 0, c0); side(1.35, 1.95, -1.2, -0.5, frame() < 0.5 ? [0.75, 0.62, 0.12] : [0.1, 0.25, 0.4], 0.02); side(1.42, 1.88, -1.13, -0.57, [0.8, 0.8, 0.76], N * 0.12); } B.quad(P(m - dw, 0.1, 0), P(m + dw, 0.1, 0), P(m + dw, 0.1, -1.6), P(m - dw, 0.1, -1.6), w, [0.5, 0.45, 0.4]); B.quad(P(m - dw, y1, -1.6), P(m + dw, y1, -1.6), P(m + dw, y1, 0), P(m - dw, y1, 0), w, [0.6, 0.58, 0.55]); const p = P(m, 0, 0.8); lamps.push({ x: p[0], y: 2.6, z: p[2], color: new THREE.Color(0.95, 0.95, 1), power: 0.8, radius: 6, dir: [f[0], f[1]], w: 1 }); }
         else { far.rail.quad(P(m - dw, 0, -0.05), P(m + dw, 0, -0.05), P(m + dw, y1, -0.05), P(m - dw, y1, -0.05), railUV(5 + Math.floor(R() * 3), 1)); far.flat.quad(P(m - dw, 0, -0.35), P(m + dw, 0, -0.35), P(m + dw, y1, -0.35), P(m - dw, y1, -0.35), [0, 0, 1, 1], [0.03, 0.03, 0.035]); }
         near.wall.box(o, r, f, m - dw - 0.12, m + dw + 0.12, y1, y1 + 0.12, 0, 0.7, WHITE); near.wall.box(o, r, f, m - dw - 0.12, m - dw, 0, y1, 0, 0.12, tr); near.wall.box(o, r, f, m + dw, m + dw + 0.12, 0, y1, 0, 0.12, tr);
-        const d = P(m, 0, 0.6); b.doors.push({ x: d[0], z: d[2], nx: f[0], nz: f[1], kind: b.kind, sign: -1, label: '' });
+        const d = P(m, 0, 0.6); b.doors.push({ x: d[0], z: d[2], nx: f[0], nz: f[1], kind: b.kind, sign: -1, label: own >= BOARD ? b.name! : '' });
       } else {
         wall(a, z, 0, G); const m = (a + z) / 2, w = Math.min(0.75, bw * 0.3), c = cellW(R, 0.3); far.win.quad(P(m - w, 1, 0.02), P(m + w, 1, 0.02), P(m + w, 2.35, 0.02), P(m - w, 2.35, 0.02), c); near.wall.box(o, r, f, m - w - 0.15, m + w + 0.15, 2.4, 2.48, 0, 0.45, WHITE);
         if (R() < 0.3) { const px = a + 0.5 + R() * Math.max(0.1, bw - 1.2), k = Math.floor(R() * 8), py = 0.5 + R() * 0.3; near.banner.quad(P(px, py, 0.03), P(px + 0.95, py, 0.03), P(px + 0.95, py + 0.48, 0.03), P(px, py + 0.48, 0.03), [(k % 4) / 4, 1 - ((k >> 2) + 1) / 2, ((k % 4) + 1) / 4, 1 - (k >> 2) / 2]); }
@@ -108,14 +115,14 @@ export function building(b: Bld, far: Bufs, near: Bufs, lamps: Lamp[]) {
       }
     }
     if (style === 'tower' && first) { // name board standing upright on the coloured strip, and a frame on the roof
-      const pool = signsOf(b.kind), s = pool[b.id % pool.length], c = s % SIGN_COLS, rr = Math.floor(s / SIGN_COLS), hh = Math.min((b.floors - 1.4) * FH, 11), ww = hh / 4, x = L - ww - 0.3, y = G + FH * 0.6, z = 0.62, k = far.sign.verts; if (L > 6 && hh > 5) { far.sign.quad(P(x, y, z), P(x + ww, y, z), P(x + ww, y + hh, z), P(x, y + hh, z)); const u0 = c / SIGN_COLS, u1 = (c + 1) / SIGN_COLS, v0 = 1 - (rr + 1) / SIGN_ROWS, v1 = 1 - rr / SIGN_ROWS; [u0, v1, u0, v0, u1, v0, u1, v1].forEach((v, i) => (far.sign.u[k * 2 + i] = v)); far.flat.box(o, r, f, x - 0.06, x + ww + 0.06, y - 0.06, y + hh + 0.06, 0, z - 0.02, DARK, 1, 2 | 4 | 8 | 16 | 32); }
+      const pool = signsOf(b.kind), s = own >= 0 ? own : pool[b.id % pool.length], uv = uvOf(s), S1 = sheet(s), hh = Math.min((b.floors - 1.4) * FH, 11), ww = hh / 4, x = L - ww - 0.3, y = G + FH * 0.6, z = 0.62, k = S1.verts; if (L > 6 && hh > 5) { S1.quad(P(x, y, z), P(x + ww, y, z), P(x + ww, y + hh, z), P(x, y + hh, z)); const [u0, v0, u1, v1] = uv; [u0, v1, u0, v0, u1, v0, u1, v1].forEach((v, i) => (S1.u[k * 2 + i] = v)); far.flat.box(o, r, f, x - 0.06, x + ww + 0.06, y - 0.06, y + hh + 0.06, 0, z - 0.02, DARK, 1, 2 | 4 | 8 | 16 | 32); }
       if (S0(b.id + 21) < 0.6) { for (let q = 0; q <= bays; q++) far.wall.box(o, r, f, Math.min(L - 0.25, q * bw), Math.min(L - 0.25, q * bw) + 0.25, H + 0.9, H + 2.5, -0.3, -0.05, acc, 0.33, 1 | 2 | 4 | 8); far.wall.box(o, r, f, 0, L, H + 2.5, H + 2.75, -0.6, 0.35, acc, 0.33); }
     }
     near.flat.tube(P(L - 0.14, 0, 0.09), P(L - 0.14, H, 0.09), 0.05, hex('#7d7a70'), 5);
     // big name board or hoarding
     if (first && (host || coach || b.kind === 'hospital' || b.kind === 'temple')) {
-      const pool = signsOf(b.kind), s = own >= 0 ? own : pool[Math.floor(R() * pool.length)], c = s % SIGN_COLS, rr = Math.floor(s / SIGN_COLS), uv = [c / SIGN_COLS, 1 - (rr + 1) / SIGN_ROWS, (c + 1) / SIGN_COLS, 1 - rr / SIGN_ROWS], sw = Math.min(L * 0.92, coach ? 19 : 7), y = coach ? H - 0.2 : Math.min(H - 0.3, G + 0.15), zz = coach ? 0.4 : 1.32;
-      far.sign.quad(P(L / 2 - sw / 2, y, zz), P(L / 2 + sw / 2, y, zz), P(L / 2 + sw / 2, y + sw / 4, zz), P(L / 2 - sw / 2, y + sw / 4, zz), uv); far.flat.box(o, r, f, L / 2 - sw / 2, L / 2 + sw / 2, y, y + sw / 4, zz - 0.16, zz - 0.01, DARK, 1, 2 | 4 | 8 | 16 | 32); b.doors.forEach((d) => { if (d.kind === b.kind && d.sign < 0) d.sign = s; });
+      const pool = signsOf(b.kind), s = own >= 0 ? own : pool[Math.floor(R() * pool.length)], uv = uvOf(s), sw = Math.min(L * 0.92, coach ? (own >= BOARD ? 12 : 19) : own >= BOARD ? 8 : 7), y = coach ? H - 0.2 : Math.min(H - 0.3, G + 0.15), zz = coach ? 0.4 : 1.32;
+      sheet(s).quad(P(L / 2 - sw / 2, y, zz), P(L / 2 + sw / 2, y, zz), P(L / 2 + sw / 2, y + sw / 4, zz), P(L / 2 - sw / 2, y + sw / 4, zz), uv); far.flat.box(o, r, f, L / 2 - sw / 2, L / 2 + sw / 2, y, y + sw / 4, zz - 0.16, zz - 0.01, DARK, 1, 2 | 4 | 8 | 16 | 32); b.doors.forEach((d) => { if (d.kind === b.kind && d.sign < 0) d.sign = s; });
       const p = P(L / 2, 0, 1.4); lamps.push({ x: p[0], y: 4.5, z: p[2], color: new THREE.Color(0.9, 0.95, 1), power: 0.5, radius: 8, dir: [f[0], f[1]], w: 1 });
     }
     if ((coach || (host && R() < 0.35)) && b.floors > 3 && L > 7) { const k = coach ? Math.floor(R() * 3) : Math.floor(R() * 8), w = Math.min(L * 0.7, coach && b.floors > 5 ? 13 : 9), y = G + FH * 0.9, u = [(k % 4) / 4, 1 - ((k >> 2) + 1) / 2, ((k % 4) + 1) / 4, 1 - (k >> 2) / 2], zz = style === 'gallery' ? ledge + 0.07 : 0.24; if (coach) far.banner.quad(P(L / 2 - w / 2, y, zz), P(L / 2 + w / 2, y, zz), P(L / 2 + w / 2, y + w / 2, zz), P(L / 2 - w / 2, y + w / 2, zz), u); }

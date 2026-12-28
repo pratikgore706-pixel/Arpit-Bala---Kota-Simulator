@@ -67,6 +67,9 @@ for h in heads:
             else:q=shapely.ops.substring(l,u,v).simplify(.3)
             roads.append((q,'primary','Vigyan Nagar Flyover' if up and -1000<q.centroid.y<-590 else 'Jhalawar Road'))
 WID['primary']=8.6       # one carriageway
+# the lane to the Saakar building (seen on maps north of Country Inn, missing from the street data): it leaves the bend west of the hotel
+_i=min((i for i,(l,c,_) in enumerate(roads) if c not in('footway','path','steps','primary')),key=lambda i:roads[i][0].distance(Point(316,-248)));_l,_c,_n=roads[_i];_d=_l.project(Point(316,-252));_q=_l.interpolate(_d);_a=[shapely.ops.substring(_l,0,_d),shapely.ops.substring(_l,_d,_l.length)];roads[_i:_i+1]=[(LineString([*list(_a[0].coords)[:-1],(_q.x,_q.y)]),_c,_n),(LineString([(_q.x,_q.y),*list(_a[1].coords)[1:]]),_c,_n),(LineString([(_q.x,_q.y),(311,-262),(306,-290),(303,-317),(312,-321),(352,-325)]),'service','Saakar Road')]
+print('saakar lane from',round(_q.x),round(_q.y),'on',_n,_l.length,_d)
 # slip roads beside the flyover: keep them clear of its walls. Shared junction points all move the same way, so nothing disconnects.
 PL=unary_union([l for l,c,_ in roads if c=='primary']);SLIP=set()
 def push(x,z):
@@ -130,7 +133,7 @@ Z=Polygon(Z.exterior) if Z.geom_type=='Polygon' else unary_union([Polygon(q.exte
 Z=unary_union([Z,box(-120,-120,160,170),box(-470,-420,-280,60)])          # around the tapri, and the strip with the big coaching towers
 MAIN=[l for l,c,_ in roads if c in('primary','secondary','tertiary')]
 print('student areas',len(Z.geoms) if hasattr(Z,'geoms') else 1,'km2',Z.area/1e6,'of',area.area/1e6)
-def lane(l,c,n):return c in('primary','secondary','tertiary') or l.intersection(Z).length>.5*l.length or n in('ROAD NUMBER 2','ORIENTAL BANK ROAD','IL TEMPLE ROAD','Road 1','sabji mandi main road')
+def lane(l,c,n):return c in('primary','secondary','tertiary') or l.intersection(Z).length>.5*l.length or n in('Saakar Road','ROAD NUMBER 2','ORIENTAL BANK ROAD','IL TEMPLE ROAD','Road 1','sabji mandi main road')
 allroads=roads;roads=[q for q in roads if lane(*q)]
 # the real streets that link neighbouring student areas: the shortest way between every pair of them
 import heapq
@@ -298,6 +301,35 @@ for g in new:
 clean=[b for b in clean if not b[0].intersects(KEEPOUT)]
 print('buildings',len(clean))
 clean=[b for b in clean if BACK.contains(b[0].centroid)];print('kept',len(clean),'plain back row',sum(not EDGE.contains(b[0].centroid) for b in clean))
+# ---- real places by name (tools/real_places.csv): temples and the Saakar building first, because they may need ground of their own
+import csv
+REAL=[(k,n,float(x),float(z)) for k,n,x,z,_ in list(csv.reader(open('tools/real_places.csv',encoding='utf-8')))[1:]];TOP=["McDonald's",'Burger King',"Domino's Pizza",'Subway',"Levi's Exclusive Store",'Adidas Store'];REAL.sort(key=lambda r:r[1] not in TOP)
+SAAKAR=affinity.rotate(box(306,-354,356,-330),-4.5)
+clean=[b for b in clean if not b[0].intersects(SAAKAR.buffer(1))]+[[shapely.geometry.polygon.orient(SAAKAR,1),None]]
+TEMPLE={}
+for k,n,x,z in REAL:
+    if not k.startswith('temple:'):continue
+    q=Point(x,z);j=min((i for i in range(len(clean)) if id(clean[i]) not in TEMPLE),key=lambda i:clean[i][0].distance(q)+(0 if clean[i][0].area>45 else 9));d_=clean[j][0].distance(q)
+    if d_<9 and 45<clean[j][0].area<1600:TEMPLE[id(clean[j])]=(k[7:],n);print('temple',n,'on',round(clean[j][0].area),'m2, off by',round(d_));continue
+    w=min(((LineString([q,g_]).length,g_) for l,c in big if flat(l) for g_ in[l.interpolate(l.project(q))]),key=lambda v:v[0]);ang=math.degrees(math.atan2(w[1].y-z,w[1].x-x));busy=unary_union([b[0] for b in clean if b[0].distance(q)<45]+[walk])
+    best=None
+    for r in range(0,26,2):
+        for t in range(0,360,20):
+            for s_ in(11,9,7.5):
+                g=affinity.rotate(box(x+r*math.cos(math.radians(t))-s_/2,z+r*math.sin(math.radians(t))-s_/2,x+r*math.cos(math.radians(t))+s_/2,z+r*math.sin(math.radians(t))+s_/2),ang)
+                if best is None and g.distance(busy)>.6:best=g
+        if best is not None:break
+    if best is None:print('NO ROOM for',n);continue
+    clean.append([shapely.geometry.polygon.orient(best,1),None]);TEMPLE[id(clean[-1])]=(k[7:],n);print('temple',n,'on a new plot',round(best.centroid.distance(q)),'m off')
+# a temple gets a clean rectangular plot: small houses inside its own compound go, and it never reaches a street or a bigger neighbour
+for i in range(len(clean)):
+    if id(clean[i]) not in TEMPLE:continue
+    was=TEMPLE.pop(id(clean[i]));full=clean[i][0].minimum_rotated_rectangle;others=[b for b in clean if b is not clean[i] and b[0].distance(full)<1 and not(b[0].area<520 and b[0].intersection(full).area>.35*b[0].area)];stop=unary_union([walk]+[b[0] for b in others])
+    for k_ in range(100,30,-3):
+        g=affinity.scale(full,k_/100,k_/100)
+        if g.intersection(stop).area<.5:break
+    clean[i]=[shapely.geometry.polygon.orient(g,1),*clean[i][1:]];TEMPLE[id(clean[i])]=was;print('plot',was[1],k_,'%',round(g.area),'m2')
+holy=unary_union([b[0] for b in clean if id(b) in TEMPLE]);clean=[b for b in clean if id(b) in TEMPLE or b[0].intersection(holy).area<1]
 gt=STRtree([b[0] for b in clean]);bigf=[q for q in big if flat(q[0])];bl=[l for l,c in bigf];rt=STRtree(bl)
 bk=collections.defaultdict(list)
 for p,k,n,c in P:
@@ -327,6 +359,8 @@ for i,(g,n) in enumerate(clean):
     if a<28 and main=='house':main='shed'
     back=not EDGE.contains(c)
     if back:main='plain'
+    if id(clean[i]) in TEMPLE:main='temple';back=False;ks=[]
+    if g.equals(shapely.geometry.polygon.orient(SAAKAR,1)):main='coaching';hm=27;back=False
     G0={'hospital':3.8,'coaching':4}.get(main,3.3);f=1 if main in('temple','shed') else max(1,min(14,1+round((hm-G0-.4)/3.1)))
     pts=np.array(g.exterior.coords)[:-1];fr=0
     for e in range(len(pts)):
@@ -344,16 +378,33 @@ for i,(g,n) in enumerate(clean):
         fr|=st<<(2*e)
     if back:fr=0;ks=[]
     shops=sorted({k for k in ks if k not in('hostel','coaching','hotel','hospital','temple','park')})
+    if main=='temple':shops=[]
     if not shops and fr&0x55555555 and main in('house','hostel') and rng.random()<(.8 if WID[rc]>8 else .34 if dens>4 else .16):shops=[rng.choice(['kirana','food','books','salon','mobile','medical','cafe','xerox','mess','shop','cloth'])]
     out.append([KI.index(main),f,[KI.index(s) for s in shops],fr,[int(round(v*10)) for v in pts.flatten()]])
-    if n:out[-1].append(n)
+    if id(clean[i]) in TEMPLE:out[-1]+=[TEMPLE[id(clean[i])][1],[],TEMPLE[id(clean[i])][0]]
 # the big coaching buildings and the mall, on the building that stands where the map puts them (names changed, see README)
-for nm_,x,z in[('AILAAN · SANKALP',-433,-134),('AILAAN · SAMARTH',-437,-290),('AILAAN · SABAL',-385,-314),('AILAAN · SAFALYA',-375,-20),('AILAAN · SUKALP',-146,-810),('AILAAN · SAAVINAY',-267,-916),('AILAAN · SAMAYIK',-203,-1302),('CITY MALL',562,-105),(None,606,-268)]:
-    j=max(range(len(clean)),key=lambda i:0 if clean[i][0].centroid.distance(Point(x,z))>75 else clean[i][0].area**.6/(18+clean[i][0].distance(Point(x,z))))
+for nm_,x,z in[('AILAAN · SANKALP',-433,-134),('AILAAN · SAMARTH',-437,-290),('AILAAN · SABAL',-385,-314),('AILAAN · SAFALYA',-375,-20),('AILAAN · SUKALP',-146,-810),('AILAAN · SAAVINAY',-267,-916),('AILAAN · SAMAYIK',-203,-1302),('AILAAN · SAAKAR',331,-342),('CITY MALL',562,-105),('RIZZONANCE',606,-268)]:
+    j=max(range(len(clean)),key=lambda i:0 if len(out[i])>5 or clean[i][0].centroid.distance(Point(x,z))>75 else clean[i][0].area**.6/(18+clean[i][0].distance(Point(x,z))))
     out[j][0]=KI.index('coaching');out[j]=out[j][:5]+([nm_] if nm_ else []);c=clean[j][0].centroid;print('named',nm_,round(c.x),round(c.y),'m2',round(clean[j][0].area),'floors',out[j][1])
 print('kinds',collections.Counter(KI[o[0]] for o in out))
-# an ice cream corner that Pratik remembers (name changed): the corner building, east side of the street
-j=min(range(len(clean)),key=lambda i:clean[i][0].distance(Point(-95,6)));out[j][0]=KI.index('house');out[j][2]=[KI.index('cafe')];out[j]=out[j][:5]+['WAN MORE SCOOP'];print('scoop',[round(v) for v in clean[j][0].bounds],out[j][:4])
+# ---- real names: every place goes on the building that stands at its real position. Coaching brands in the list are spelled a little differently.
+MAIN_={'hostel':'hostel','hotel':'hotel','coach':'coaching','school':'coaching','hospital':'hospital'};SHOP_={};fixed={j for j,o in enumerate(out) if len(o)>5};lost=[];gt=STRtree([b[0] for b in clean]);front=lambda j:bool(out[j][3]&0x55555555)
+bays=lambda j:sum(max(1,round(math.dist(p,q)/3)) for e,(p,q) in enumerate(zip(list(clean[j][0].exterior.coords)[:-1],list(clean[j][0].exterior.coords)[1:])) if out[j][3]>>(2*e)&3==1)
+for k,n,x,z in REAL:
+    if k not in MAIN_:continue
+    q=Point(x,z);l=[j for j in gt.query(q.buffer(24)) if j not in fixed and out[j][0]!=KI.index('plain') and front(j) and clean[j][0].area>38 and clean[j][0].distance(q)<24]
+    if not l:lost.append(n);continue
+    j=min(l,key=lambda j:clean[j][0].distance(q)+clean[j][0].centroid.distance(q)*.15+(5 if clean[j][0].area<70 else 0)-(3 if k=='coach' and out[j][0]==KI.index('coaching') else 0));fixed.add(j);o=out[j];o[0]=KI.index(MAIN_[k]);o[1]=max(o[1],2 if k!='hostel' else 3);out[j]=o[:5]+[n,[]]+([k] if k in('school','coach') else [])
+for k,n,x,z in REAL:
+    if k in MAIN_ or k.startswith('temple'):continue
+    q=Point(x,z);l=[j for j in gt.query(q.buffer(24)) if out[j][0] not in(KI.index('plain'),KI.index('temple')) and not(len(out[j])>5 and str(out[j][5]).startswith('AILAAN')) and front(j) and clean[j][0].distance(q)<24 and len(SHOP_.get(j,[]))<min(6 if len(out[j])>5 and out[j][5]=='CITY MALL' else 3,bays(j)-1 if bays(j)>1 else 1)]
+    if not l:lost.append(n);continue
+    j=min(l,key=lambda j:clean[j][0].distance(q)+len(SHOP_.get(j,[]))*3);SHOP_.setdefault(j,[]).append((k,n))
+for j,v in SHOP_.items():
+    o=out[j];o[2]=[KI.index(k) for k,_ in v];out[j]=[*o[:5],o[5] if len(o)>5 else None,[n for _,n in v],*o[7:]]
+print('real names on',len(fixed)+len(set(SHOP_)-fixed),'buildings;',len(lost),'places without a building near:',lost)
+# a building the map knows only as somebody else's coaching or school keeps a plain board
+json.dump([[i,KI[o[0]],*(round(v) for v in clean[i][0].centroid.coords[0])] for i,o in enumerate(out) if KI[o[0]] in('hostel','hotel','hospital') and len(o)<6 and o[3]&0x55555555],open('/tmp/w/unnamed.json','w'))
 # ---- ground tiles
 T=96;minx,minz,maxx,maxz=area.bounds;tiles={}
 def polys(g):
@@ -385,10 +436,9 @@ for l in ring_lines(water):fence(0,l)                                       # ch
 cp=max((p for p in parks if p.geom_type=='Polygon'),key=lambda p:p.area if p.distance(Point(70,-400))<50 else 0);cp=Polygon(cp.exterior)
 # park gates: where the park wall comes closest to a street, on the hostel side and on the Indra Vihar side
 GATE=[]
-for x,z in[(60,-150),(-200,-640),(330,-700)]:
-    best=min(((l.distance(cp.exterior),l) for l,c,_ in roads if flat(l) and l.distance(Point(x,z))<140),key=lambda q:q[0],default=None)
-    if best and best[0]<45:
-        a,b=shapely.ops.nearest_points(cp.exterior,best[1]) if best[0]>.5 else (cp.exterior.interpolate(cp.exterior.project(best[1].centroid)),)*2;s_=cp.exterior.project(a);p,q=cp.exterior.interpolate(s_-4),cp.exterior.interpolate(s_+4);L_=math.dist((p.x,p.y),(q.x,q.y));GATE.append([a.x,a.y,(q.x-p.x)/L_,(q.y-p.y)/L_,LineString([a,b]).buffer(4.6) if a.distance(b)>.1 else a.buffer(4.6)])
+for x,z in[(195,-735),(-125,-672),(-54,-55)]:      # main gate on the north, the temple side, gate 3 by the hostels
+    a=cp.exterior.interpolate(cp.exterior.project(Point(x,z)));l=min((l for l,c,_ in roads if flat(l) and c not in('footway','path')),key=lambda l:l.distance(a));b=l.interpolate(l.project(a));print('gate',round(a.x),round(a.y),'street',round(a.distance(b),1),'m')
+    s_=cp.exterior.project(a);p,q=cp.exterior.interpolate(s_-4),cp.exterior.interpolate(s_+4);L_=math.dist((p.x,p.y),(q.x,q.y));GATE.append([a.x,a.y,(q.x-p.x)/L_,(q.y-p.y)/L_,LineString([a,b]).buffer(4.6) if a.distance(b)>.1 else a.buffer(4.6)])
 SW=max((Polygon(r) for q in(walkonly.geoms if hasattr(walkonly,'geoms') else[walkonly]) for r in q.interiors if Polygon(r).contains(Point(-225,8))),key=lambda q:q.area).buffer(-.6);SW=Polygon(SW.exterior).simplify(.3);print('swastik park m2',round(SW.area),[round(v) for v in SW.bounds])
 SWG=[]
 for x,z in[(-176,6),(-228,34)]:
@@ -397,11 +447,34 @@ gz=unary_union([g[4] for g in GATE+SWG]);print('park gates',[[round(v) for v in 
 fence(1,LineString(cp.exterior.coords).difference(gz).difference(walkonly.buffer(.6)).difference(allb.buffer(.4)))
 fence(1,LineString(SW.exterior.coords).difference(gz))
 swp=SW.buffer(-5.5);swp=swp.difference(swp.buffer(-1.9));swp=unary_union([swp,*[LineString([g[:2],SW.centroid.coords[0]]).buffer(1) for g in SWG]]).intersection(SW).buffer(.01);swp=unary_union([swp,SW.centroid.buffer(4.2)]);walkonly=walkonly.union(swp);pk=pk.union(SW.difference(swp))
-# City Park: a 1.2 km ring canal for boats (the park's own published length; its exact line is not in the map data)
-ins=min(np.arange(20,200,2),key=lambda d:abs((lambda q:q.length if q.geom_type=='Polygon' else 9e9)(cp.buffer(-float(d)).simplify(3))-1200));lake=LineString(cp.buffer(-float(ins)).exterior.coords).buffer(5);lake=unary_union([lake,POND]).difference(asph.buffer(1.2)).difference(allb.buffer(3));print('park lake inset',ins)
+# Oxygen Park (City Park): a ring canal for boats, 1.04 km long and 12 m wide, with a jogging track beside it, four bridges and the sights.
+# The lengths are the park's own published ones; the exact line of the canal is not in the map data. Sights stand where maps show them.
+ringof=lambda d:(lambda q:max(q.geoms,key=lambda v:v.area) if hasattr(q,'geoms') else q)(cp.buffer(-float(d)-22).buffer(22))
+ins=min(np.arange(20,220,2),key=lambda d:abs((lambda q:0 if q.is_empty else q.length)(ringof(d))-1040));ring=LineString(ringof(ins).simplify(.4).exterior.coords);lake=ring.buffer(6);print('park canal inset',ins,'length',round(ring.length))
+jog=ring.buffer(10.4).difference(ring.buffer(7.4));PATHS=[jog];BR=[];SIGHT=[];centre=Polygon(ring).representative_point()
+for f_,k in((.06,'stone'),(.3,'wood'),(.55,'stone'),(.8,'ramp')):
+    p,q=(ring.interpolate(ring.length*f_+d) for d in(-1,1));t=np.array([q.x-p.x,q.y-p.y]);t/=np.hypot(*t);n_=np.array([-t[1],t[0]]);c=ring.interpolate(ring.length*f_);rc_=LineString([(c.x-n_[0]*9,c.y-n_[1]*9),(c.x+n_[0]*9,c.y+n_[1]*9)]).buffer(1.9,cap_style=2);BR.append([k,c.x,c.y,n_[0],n_[1]]);lake=lake.difference(rc_);PATHS.append(rc_);i_=c.x+n_[0]*9,c.y+n_[1]*9;o_=c.x-n_[0]*9,c.y-n_[1]*9;PATHS.append(LineString([i_ if Polygon(ring).contains(Point(i_)) else o_,(centre.x,centre.y)]).buffer(1.6))
+lake=unary_union([lake,POND.difference(unary_union(PATHS))]).difference(asph.buffer(1.2)).difference(allb.buffer(3))
+def spot(k,x,z,r,road=True):
+    q=Point(x,z);bad=unary_union([lake,*[p for p in PATHS if p.area<3500]]).buffer(r+.6).union(unary_union([Point(a[1],a[2]).buffer(a[3]+r+1) for a in SIGHT]) if SIGHT else Polygon()).union(allb.buffer(r+1) if k!='pyramid' else Polygon())
+    if bad.contains(q):q=min((Point(x+d*math.cos(t),z+d*math.sin(t)) for d in range(1,60,2) for t in np.arange(0,6.28,.26) if not bad.contains(Point(x+d*math.cos(t),z+d*math.sin(t))) and cp.buffer(-r-2).contains(Point(x+d*math.cos(t),z+d*math.sin(t)))),key=lambda v:v.distance(Point(x,z)))
+    j_=shapely.ops.nearest_points(jog,q)[0];SIGHT.append([k,round(q.x,1),round(q.y,1),r,round(math.atan2(j_.x-q.x,j_.y-q.y),2)])
+    if road:PATHS.append(LineString([(j_.x,j_.y),(q.x+(j_.x-q.x)*min(1,r/max(q.distance(j_),.1)),q.y+(j_.y-q.y)*min(1,r/max(q.distance(j_),.1)))]).buffer(1.5))
+# the ways in, each with a fountain
+for g in GATE:
+    a=Point(g[0],g[1]);j_=shapely.ops.nearest_points(jog,a)[0];L_=a.distance(j_);u=((j_.x-a.x)/L_,(j_.y-a.y)/L_);PATHS.append(LineString([(a.x-u[0]*3,a.y-u[1]*3),(j_.x,j_.y)]).buffer(2.2));PATHS.append(g[4].buffer(-2.4));k_=min(26,L_*.5);f_=(a.x+u[0]*k_,a.y+u[1]*k_);
+    if g[0]>-100:PATHS.append(Point(f_).buffer(9));SIGHT.append(['fountain',round(f_[0],1),round(f_[1],1),5.4,0])
+# the pyramid stands on the footprint the map has for it
+_py=[i for i,b in enumerate(clean) if b[0].distance(Point(100,-150))<14];print('pyramid footprints',_py)
+for i in _py:out[i]=None
+allb=unary_union([b[0] for b,o in zip(clean,out) if o])
+for a in[('pyramid',98,-150,8),('glass',50,-287,15),('windmill',22,-188,3.5),('treeman',28,-620,4),('freedom',185,-607,4),('food',57,-595,8),('hill',-36,-554,17),('aviary',175,-435,17),('flowers',-30,-433,13),('theatre',130,-504,14),('kinetic',centre.x,centre.y,4),('horses',95,-330,7),('kids',95,-230,11),('gym',-20,-300,6)]:spot(*a)
+print('park sights',SIGHT)
+PW=unary_union(PATHS).difference(lake).difference(allb.buffer(.5)).simplify(.15);walkonly=walkonly.union(PW.difference(asph));pk=pk.difference(PW);gz=unary_union([gz,PW.buffer(1.2),*[Point(a[1],a[2]).buffer(a[3]+1.5) for a in SIGHT]])
 for l in ring_lines(lake):fence(2,l)
 water=unary_union([water,lake])
 # the open plot beside the tapri: a small ground where students play cricket
+_sd=box(-103,-52,-60,-2).difference(walkonly.buffer(.4)).difference(asph).difference(allb.buffer(2));_sd=max(_sd.geoms,key=lambda q:q.area) if hasattr(_sd,'geoms') else _sd;print('sidheshwar park',round(_sd.area));pk=pk.union(_sd.buffer(-1))
 gap=box(-6,2,98,52).difference(walkonly.buffer(.8)).difference(allb.buffer(.5));gap=max(gap.geoms,key=lambda q:q.area) if hasattr(gap,'geoms') else gap;print('ground by the tapri m2',gap.area);pk=pk.union(gap.difference(KEEPOUT))
 # garden strips between the two sides of a road
 hole=[Polygon(r) for q in(walkonly.geoms if hasattr(walkonly,'geoms') else[walkonly]) for r in q.interiors];hole=[q for q in hole if q.buffer(-6.5).is_empty and q.area>12];pk=pk.union(unary_union([q.buffer(-.15) for q in hole]).difference(allb.buffer(.3)).difference(CH.buffer(1)));print('garden strips',len(hole))
@@ -440,7 +513,8 @@ for _ in range(int(waste.area/120)*6):
 print('trees',len(trees)//2,'fences',len(fences))
 circles=[[n,round(np.mean([l.centroid.x for l in ls]),1),round(np.mean([l.centroid.y for l in ls]),1)] for n in('Talwandi Circle','Fountain Circle') if(ls:=[l for l,_,m in roads if m==n])];print(circles)
 R=[[ [int(round(v*10)) for v in np.array(l.coords).flatten()],['motorway','trunk','primary','secondary','tertiary','residential','unclassified','living_street','service','footway','path','pedestrian','track','steps'].index(c),int(round(wd(l,c)*10))]+([n or '']+([HY[id(l)]] if id(l) in HY else []) if n or id(l) in HY else []) for l,c,n in roads]
-o={'credit':'© OpenStreetMap contributors, Overture Maps Foundation (ODbL); Open Buildings 2.5D Temporal, Google Research (CC BY 4.0)','origin':ORG,'bounds':[round(v) for v in area.bounds],'tile':T,'kinds':KI,'roads':R,'buildings':out,'ground':tiles,'fences':fences,'trees':trees,'circles':circles,'gates':[[round(v,2) for v in g[:4]] for g in GATE]+[[round(v,2) for v in g[:4]]+['Swastik Park'] for g in SWG]}
+o={'credit':'© OpenStreetMap contributors, Overture Maps Foundation (ODbL); Open Buildings 2.5D Temporal, Google Research (CC BY 4.0)','origin':ORG,'bounds':[round(v) for v in area.bounds],'tile':T,'kinds':KI,'roads':R,'buildings':out,'ground':tiles,'fences':fences,'trees':trees,'circles':circles,'gates':[[round(v,2) for v in g[:4]]+['Oxygen Park'] for g in GATE]+[[round(v,2) for v in g[:4]]+['Swastik Park'] for g in SWG]}
+o['park']={'sights':SIGHT,'bridges':[[b[0],*[round(v,2) for v in b[1:]]] for b in BR]};o['buildings']=[b for b in out if b]
 import os;os.makedirs('public/data',exist_ok=True);json.dump(o,open('public/data/city.json','w'),separators=(',',':'),ensure_ascii=False)
 import gzip;print('bytes',os.path.getsize('public/data/city.json'),len(gzip.compress(open('public/data/city.json','rb').read())))
 if '--plot' in sys.argv:

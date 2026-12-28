@@ -1,0 +1,397 @@
+kind,name,x,z,source
+books,Galaxy Library,-795,-693,overture
+books,Galaxy library,329,140,overture
+books,Guru kripa library kota,-137,-142,overture
+books,Jindal Stationers,-412,-1230,overture
+books,Koffee with Kitab,168,-1078,overture
+books,Lakshya Library,-17,-964,overture
+books,Mantra Library,238,-1371,overture
+books,Shree Jain Book Depot,-903,-1091,overture
+books,Space 21,-648,-838,overture
+cafe,B2BF Cafe,-917,-1266,overture
+cafe,B2BF Cafe Point,-300,9,overture
+cafe,Baskin Robbins,-465,-229,overture
+cafe,Billoo'z Bakery,-958,-1446,overture
+cafe,Cafe Coffee Day,556,-123,overture
+cafe,Cafe Unplugged,-459,-200,overture
+cafe,Chai Paani,-926,-1417,overture
+cafe,Chaiwala Cafe,-293,43,overture
+cafe,Food Temple Cafeteria,465,258,overture
+cafe,Gossip Cake My World,931,-717,overture
+cafe,Jain Bakery,272,-17,overture
+cafe,Kota Badnam Chai,-277,-29,checked
+cafe,LE Expresso Food and Coffee,-735,-853,overture
+cafe,Lala Tea Stall,-555,-676,overture
+cafe,Mr Tea Cafe,-625,-1283,overture
+cafe,New Santosh Bakery,-902,-1044,overture
+cafe,ONE MORE SCOOP,-95,6,Pratik
+cafe,Rajasthan fruit Juice & Shakes,-953,-1481,overture
+cafe,Rajasthan fruit Juice & Shakes,303,-1489,overture
+cafe,Star Bakery,539,479,overture
+cafe,Taj The Cafe,429,204,overture
+cafe,Tealogy Cafe Kota,-131.9,-144.2,checked
+cafe,The Coffee Concept,-343,552,overture
+cafe,The Porch Cafe & Restaurant,-135,-148,overture
+cafe,Whiteberry Cafe,474,23,overture
+cafe,WoW Foods & Shakes Delight,-91,122,overture
+cloth,Adidas Store,545,-141,overture
+cloth,Anand Foot Step,-532,-1286,overture
+cloth,Anu Creation,216,-1421,overture
+cloth,Big Apple Girls Wear,555,-125,overture
+cloth,Blackberrys,-923,-1402,overture
+cloth,Calcetto,548,-100,overture
+cloth,Cantabil,-944,-1349,overture
+cloth,Eesh Readymade Garments,-857,-1017,overture
+cloth,Flying Machine,551,-153,overture
+cloth,Glitz Jewels,-973,-1132,overture
+cloth,Jockey Exclusive Store,555,-138,overture
+cloth,Jockey Exclusive Store,-929,-1411,overture
+cloth,Jyoti Fashion Shopee,-913,-1119,overture
+cloth,Lavish life,-976,-1509,overture
+cloth,Levi's Exclusive Store,544,-121,overture
+cloth,Maa Gayatri Family Shop,388,197,overture
+cloth,Maheshwari Dresses,-81,159,overture
+cloth,Mahi Garments,-686,-577,overture
+cloth,Monte Carlo Fashions Ltd,549,-155,overture
+cloth,Mufti,569,-140,overture
+cloth,Numero Uno,573,-113,overture
+cloth,Payal Footwear,-665,-244,overture
+cloth,Relaxo Footwears Limited,-946,-1367,overture
+cloth,The Raymond shop,-936,-1331,overture
+cloth,Trends Footwear,543,-130,overture
+cloth,U.S. Polo Assn.,568,-107,overture
+cloth,United Colors of Benetton,561,-85,overture
+cloth,Unity Tailors & Readymades,-424,-1296,overture
+cloth,Vimal Readymade Center,-868,-1024,overture
+cloth,Woodland,543,-121,overture
+cloth,Wrangler,565,-134,overture
+cloth,Yoggit H C,-623,-1280,overture
+cloth,Zivame,551,-161,overture
+coach,AAKAASH INSTITUTE,-422,-265,overture
+coach,ACHEEVERS CAREER,324,-6,overture
+coach,BANSAAL CLASSES,878,-716,overture
+coach,BANSAAL CLASSES,-273,-826,overture
+coach,EATOOS EDUCATION,176,175,overture
+coach,ENERJEEE,624,-486,overture
+coach,ENERJEEE,-573,-842,overture
+coach,KAREER POINT,1033,-786,overture
+coach,KATALYZERS,-51,160,overture
+coach,MOSHAN EDUCATION,179,-45,overture
+coach,MOSHAN EDUCATION,262,31,overture
+coach,MOSHAN EDUCATION,364,69,overture
+coach,NUKLEUS EDUCATION,41,126,overture
+coach,NUKLEUS EDUCATION,-269,111,overture
+coach,PHYSICS VALLAH VIDYAPEETHA,1068,-778,overture
+coach,PHYSICS VALLAH VIDYAPEETHA,622,-101,overture
+coach,PHYSICS VALLAH VIDYAPEETHA,343,74,overture
+coach,SARVOTTAM-E,124,-1053,overture
+food,Apple Gold Hub Zone,-294,-958,overture
+food,BMBS Restaurant,339,119,overture
+food,Bakewell,-526,-1205,overture
+food,Bhola restaurant,530,420,overture
+food,Bos Delicious Burgers,-252,-31,overture
+food,Burger King,565,-148,overture
+food,Burger Singh,-928,-1298,overture
+food,Chills N Grills,-311,-692,overture
+food,Chorsiya Sweet Store,-859,-211,overture
+food,Domino's Pizza,562,-61,overture
+food,Domino's Pizza,277,-1441,overture
+food,Dosa capital,340,182,overture
+food,Foodies' Arena,29,-1078,overture
+food,Good Time's,-164,-741,overture
+food,Hammer Lounge,153,598,overture
+food,Hi5 Restaurant,-480,-202,overture
+food,House of Delicious,-243,-725,overture
+food,Hunger's Night,-165,93,overture
+food,Kabab and Curry,-674,-561,overture
+food,Kebabs and Curries Company,464,24,overture
+food,Krishna Sandwich,-937,-1457,overture
+food,McDonald's,538,-149,overture
+food,Momo Adda,-766,-850,overture
+food,Mr. Bean's Pizza,140,129,overture
+food,New Firdous Restaurant,-295,11,overture
+food,Noon 2 Moon Shoppee,-569,-433,overture
+food,Pangea,364,114,overture
+food,Pizza Hut,-476,-210,overture
+food,Saffron The Fine Dining Restaurant,165,-1097,overture
+food,Sankalp Restaurant,-867,-1197,overture
+food,Shree Nath Pav Bhaji Pulav,-727,-862,overture
+food,Siona Restaurant,931,-748,overture
+food,Smokin Hot Pizza Box,-720,-235,overture
+food,Sonachi The House of Food,-206.6,171,checked
+food,South Shaily Pure Veg Restaurant,-867,-1197,overture
+food,Splash,371,-281,overture
+food,Srinath Paobhaji,-787,-847,overture
+food,Subway,545,-104,overture
+food,Teena Night Food Home Delivery,-273,-26,overture
+food,The Khurana's Kitchen,-931,-1284,overture
+food,The Lazy Leaf,-640,-1264,overture
+food,The Wallflower Kitchen,317,35,overture
+food,United By Food,-295,54,overture
+food,Urban Chaupati,471,47,overture
+food,Vegetrainian - The Train Restaurant,-642,-1223,overture
+gym,Cult Gym,392,-1407,overture
+gym,Fitness Hunk,-946,-1349,overture
+gym,Inshape,-741,-899,overture
+gym,Ninja Fitness,-120.0,-3.0,checked
+gym,World Fitness Gym,-945,-1517,overture
+hospital,Akansha Orthopedic Hospital,473,-1386,overture
+hospital,Anjaneya Hospital,-389,-1263,overture
+hospital,CFH Hospital,427,189,overture
+hospital,Devanshi Hospital Kota,-906,-1023,overture
+hospital,Hadoti Hospital,474,23,overture
+hospital,Jindal Endo-Laparoscopy Hospital,-935,-1297,overture
+hospital,Kinker Laparoscopic Hospital,296,-1513,overture
+hospital,Maitri Hospital,301,-1407,overture
+hospital,Ojas Hospital,384,172,overture
+hospital,PMC American Hospital,-531,-1212,overture
+hospital,PMC American Hospital,-407,-253,overture
+hospital,Royal ENT and Multispeciality Hospital,988,-1531,overture
+hospital,S K Ramchandani Orthopaedic Hospital,19,-1325,overture
+hospital,Sushrut Hospital,384,-1480,overture
+hostel,Aashirwad Girls Residency,65.1,-49.0,checked
+hostel,Aashirwad Housing,-563,-1209,overture
+hostel,Aatam Jain Girls Hostel,139,-1100,overture
+hostel,Adinath-Parshva Residency,-25,-877,overture
+hostel,Airan PG,-642,-1230,overture
+hostel,Anand Pratik Residency,-225,-718,overture
+hostel,Arun Residency,-1.6,231.2,checked
+hostel,Arunodaya Homes,274.5,32.8,checked
+hostel,Aryan Residency,376,164,overture
+hostel,Asees Residency,-698,-795,overture
+hostel,Astha Residency 224,-223.7,-56.2,checked
+hostel,BL Residency (Saket),44.7,70.4,checked
+hostel,BL Residency (Samriddh),-216.1,-33.4,checked
+hostel,BL Residency (Sanyog),-166,-24,overture
+hostel,Bhafna Tower,-200,-55,overture
+hostel,Bright Youth Boys Hostel,-71.5,124.7,checked
+hostel,Dwarika Residency,328,213,overture
+hostel,Friends Paradise,-417,-278,overture
+hostel,Galaxy Heights Girls Hostel,-31,-933,overture
+hostel,Ganesh Residency,-121.8,20.3,checked
+hostel,Godawri Residency,55.7,181.8,checked
+hostel,Gurukulam Elite Kota,14,329,overture
+hostel,Happy Homes Residency,-133.7,-120.9,checked
+hostel,Hari Om Bhavan Boys Hostel,-62,-929,overture
+hostel,Hari Pushp Residency,85,107,overture
+hostel,Harsh Residency,84,-1034,overture
+hostel,Hotel Marudhar,360,-1414,overture
+hostel,JK Residency Boys Hostel,104,183,overture
+hostel,Jain PG Hostel Pushpa Villa,276.4,15.9,checked
+hostel,Jeewandeep Residency,259,-67,overture
+hostel,Kasturi Villa,-140,-174,overture
+hostel,Kaushalya Residency Boys Hostel,206.0,58.8,checked
+hostel,Khana Residency,932,-620,overture
+hostel,Lakshya Residency,-17.7,17.6,checked
+hostel,Laxmi Narayan Residency Girls Hostel,-492,-878,overture
+hostel,Lokhith Residency,937,-495,overture
+hostel,Maa Ki Kripa Pg Hostel,57,-1084,overture
+hostel,Mahadev Hostel for Boys,-296,-706,overture
+hostel,Mahaveer Homes Boys Hostel,113.7,36.2,checked
+hostel,Malwa Paradise,-247,-86,overture
+hostel,Mangalam Girls Hostel And Pg,84,-1034,overture
+hostel,Manohar Residency Boys Hostel,159,225,overture
+hostel,Manoras Residency,-165,-75,overture
+hostel,Maya Residency,-754,-788,overture
+hostel,Mohan Regency,36,114,overture
+hostel,Mohit Hostel,-41.8,226.8,checked
+hostel,Mundra Residency,281,-60,overture
+hostel,Mundra's Residency,-189.9,-138.4,checked
+hostel,Namo Arihantanam PG Hostel B,-713,-1001,overture
+hostel,Nand Bhawan Boys Hostel,-226.4,-124.1,checked
+hostel,Nandgram Dham,-569,-1192,overture
+hostel,Ninja Hostel,-122.5,10.2,checked
+hostel,Nishka Residency,138,320,overture
+hostel,Om Sai Ram Girls Hostels,350,24,overture
+hostel,Paras Jeevan Deep Boys Hostel,240.3,47.8,checked
+hostel,Parental Homes,174,67,overture
+hostel,Pari Hostel,-225,-670,overture
+hostel,Parshva Chhaya Girls Hostel,139,-1100,overture
+hostel,Pragya Astha Girls Hostel,-160.0,-88.4,checked
+hostel,Pranav Pratistha Boys Homes,162.2,5.1,checked
+hostel,Pratishtha Girls Hostel,-973,-1509,overture
+hostel,Prema Tower,-805,-883,overture
+hostel,Radhey Bhawan,-224.4,-77.5,checked
+hostel,Raghav Bhawan Boys Hostel,-239,-77,overture
+hostel,Raghukul Hostel,-303,-876,overture
+hostel,Raghukul Residency,-118,22,overture
+hostel,Raj Residency,-194.9,-112.0,checked
+hostel,Riddhi Siddhi Boys Hostel,112,326,overture
+hostel,Rockland Residency,-42,68,overture
+hostel,Roongta Girls Hostel,17,-10,overture
+hostel,Rose Royal Residency,246,-10,overture
+hostel,SRS Residency,-125,-30,overture
+hostel,SRS Villa,-126.8,-40.9,checked
+hostel,Sankalp Boys Hostel,-312,530,overture
+hostel,Saraswati Residency,-60,-998,overture
+hostel,Sariya Hostel,-321,527,overture
+hostel,Sarthi Boys PG,103.9,-45.6,checked
+hostel,Satkar Residency Hostel,77,-985,overture
+hostel,Shivalaya Residency,-999,-1160,overture
+hostel,Shivam Residency Boys Hostel,-136,67,overture
+hostel,Shree Bachand Modi Hostel,-35,146,overture
+hostel,Shree Ganesh Residency,-169.3,-68.3,checked
+hostel,Shree Krishna Kunj Boys Hostel,-47.6,-13.3,checked
+hostel,Shree Nakoda Paradise,-170.2,-133.4,checked
+hostel,Shree Ram Residency,-46.7,3.6,checked
+hostel,Shree Teja Mandir Girls Hostel,-281,-1297,overture
+hostel,Shree Vallabham Residency,-216,153,overture
+hostel,Shri Chandrabh Boy's Hostel,184.1,-10.9,checked
+hostel,Shri Krishan Pushp,-13,-1048,overture
+hostel,Shri Radhe Krishna Residency,-92,10,overture
+hostel,Shri Sagar Residency Boys Hostel,149.8,-24.6,checked
+hostel,Shri Tulsi Residency,143.4,-7.7,checked
+hostel,Shubhra Residency,-171,-43,overture
+hostel,Skyline,449,31,overture
+hostel,Sobhagya Girls Hostel,-141.9,34.5,checked
+hostel,Soni Residency Premium,-130.7,-77.5,checked
+hostel,Sri Sri Niwas,-502,-309,overture
+hostel,Sri Sri Niwas Girls Hostel,157,109,overture
+hostel,Sukanya Girls Hostel,43,-852,overture
+hostel,Sukham Paradise,86.1,-23.9,checked
+hostel,Sukhmani Boys Hostel,489,247,overture
+hostel,Sun Village Boys Hostel,-913,-1285,overture
+hostel,Sundar Sadan Residency,223.4,-28.2,checked
+hostel,Sunprime,256,94,overture
+hostel,Surabhi Residency,-232,-705,overture
+hostel,Surmaya Girls Hostel,-138,16,overture
+hostel,Tilak Hostel,107,221,overture
+hostel,Tirupati Boy's Hostel,165,-24,overture
+hostel,Tushar Niwas Boys Hostel,16,-943,overture
+hostel,Urmil Residency,165,-1426,overture
+hostel,Urmila Residency,108,95,overture
+hostel,Vaatsalya Vatika,110,-6,overture
+hostel,Vandana Residency,-9,121,overture
+hostel,Vans Residency,24,-915,overture
+hostel,Vatsalya,-286,-279,overture
+hostel,Vidhya Ashram Boys Hostel,-127.8,-51.9,checked
+hostel,Vivek Bhaiya PG,-84.1,240.3,checked
+hostel,Yasha Boys Girls Residency Hostel,45,-1006,overture
+hotel,Aurea by The Wallflower,474,23,overture
+hotel,Country Inn & Suites by Radisson,349,-273,overture
+hotel,Hotel A Cube,-277,762,overture
+hotel,Hotel Centrum,314,-1424,overture
+hotel,Hotel City Park (Oxyluxe),243,-55,overture
+hotel,Hotel Flowers Inn,75,141,overture
+hotel,Hotel Galaxy Inn,-558,-336,overture
+hotel,Hotel Hallmark,-583,-1251,overture
+hotel,Hotel Indraprastha,-781,-901,overture
+hotel,Hotel Kanchan Inn,153,590,overture
+hotel,Hotel Madhushree,381,-846,overture
+hotel,Hotel Orient,123,-1331,overture
+hotel,Hotel Paras Royale,302,-1368,overture
+hotel,Hotel Park Horizon,315,-1398,overture
+hotel,Hotel Shaily Royal,-862,-1200,overture
+hotel,Hotel Sitevi Inn & Suites,165,-1097,overture
+hotel,Hotel Sunrise Inn,-304,-1010,overture
+hotel,Hotel The Leisure Inn,309,48,overture
+hotel,Hotel The Origin,193,-1113,overture
+hotel,Hotel The Pride,-136,-160,overture
+hotel,Mittal Heights,686,-173,overture
+hotel,New Sunshine Hotel Kota,468,82,overture
+kachori,BMB Sweets Namkeen and Fast Foods,-975,-1145,overture
+kachori,Suwalal's Kachori,-939,-1514,overture
+kirana,Amul Booth Dairy,-837,-857,overture
+kirana,Gau Dairy and More,-891,-1131,overture
+kirana,Khurana's Supreme,-917,-1154,overture
+kirana,Mangalam Departmental Store,174,316,overture
+kirana,Rajsahahi Provision Store,-828,-1164,overture
+medical,Apollo Pharmacy,-607,-451,overture
+medical,Chhavi Medicose,335,3,overture
+medical,Davan Medicals,-343,544,overture
+medical,Harmeet Medicos,390,-1398,overture
+medical,Jyoti Medical Store,-813,-1165,overture
+medical,Life Line Medical,252,-1352,overture
+medical,Nakshatra Ayurvedic and Medical Store,-786,-864,overture
+medical,Prem Ayurvedic Store,-327,-1216,overture
+mess,Barsha Mess,454.0,269.3,checked
+mess,Bihari Mess,459.5,282.1,checked
+mess,Jaggi Punjabi Mess,102.5,204.7,checked
+mess,Jain Mess and Tiffin Centre,245.7,177.0,checked
+mess,Kota Mess,-3.5,211.3,checked
+mess,Laxmi Mess,361.8,104.9,checked
+mess,Punjabi Kitchen Mess,-564,-1219,overture
+mess,Punjabi Kitchen Mess,-549,-350,overture
+mess,Punjabi Mess,170.8,99.4,checked
+mess,Shree Laxmi Mess,-76,162,overture
+mess,Sonal Mess,-4.6,166.8,checked
+mess,Tirupati Mess,385.5,144.2,checked
+mess,Uncle Mess,-232,-714,overture
+mobile,Croma,672,-802,overture
+mobile,HP World,533,-117,overture
+mobile,Jain Telecom,528,428,overture
+mobile,Lenovo Mobile India,-726,-857,overture
+mobile,Lenovo Mobile India,-378,-153,overture
+mobile,Motorola,-726,-857,overture
+mobile,Motorola,-378,-153,overture
+mobile,Motorola,570,-110,overture
+mobile,Samsung SmartCafé,-917,-1231,overture
+mobile,Sawriya Mobile Point,-893,-1010,overture
+mobile,Stayam Communication,-790,-1184,overture
+salon,A2Z Hair Beauty and Academy,733,-1459,overture
+salon,Attraction skin & hair workshop,-159,-742,overture
+salon,Impression hair salon,-579,-679,overture
+salon,Nexson saloon,-293,52,overture
+salon,Prince hair n spa parlour,389,236,overture
+salon,S D Beauty Salon,-793,-869,overture
+salon,Sanidhya Beauty Parlour,-663,-258,overture
+salon,Saundarya Shri Beauty Parlour Kota,-632,-1223,overture
+salon,Shades Skin and Hair Care,-795,-882,overture
+salon,Zubi Salon Hair and Skin,-299,61,overture
+school,Aryabhatt Sansthan Kota,-844,-1152,overture
+school,I Big Wonder Intelligent School,-384,-1227,overture
+school,Kendriya Vidyalaya,863,-1497,overture
+school,Maa Bharti PG College,-975,-1195,overture
+school,Maharishi Arvind Public School Kota,-619,-936,overture
+school,New Public School,-470,-1306,overture
+school,Om Kothari Public School,315,-1379,overture
+school,Shiv Jyoti School,-172,92,overture
+school,Shiv Jyoti Senior Secondary School,-664,-834,overture
+shop,Advika Eye Clinic,-287,-747,overture
+shop,Ambika Pan Bhandar,-888,-1130,overture
+shop,Beejkart,-530,-680,overture
+shop,Bharat Diagnostic,-957,-1417,overture
+shop,Chai Adda,229,-1350,overture
+shop,Chhabriya Cycle Concept,-593,-415,overture
+shop,Continental Tyres - Madhuvan Wheels,318,-1428,overture
+shop,Eyewear Hut,-232,184,overture
+shop,Fatehpuria EV Okaya,552,672,overture
+shop,Floweraura - Flower & Cake Shop,-547,-367,overture
+shop,Friends Mall,-459,-224,overture
+shop,Gurkha Kota,566,-165,overture
+shop,Kapoor Watch,-912,-1089,overture
+shop,MAK SERVE - Zaheer Car Service Center,-297,688,overture
+shop,MFC Evergreen Motors,566,-165,overture
+shop,NIKE,559,-128,overture
+shop,PUMA Store,550,-142,overture
+shop,Prakash Sports,-1052,-1157,overture
+shop,Prime Crunch - Mayank Dry Fruits and Spices,-853,-931,overture
+shop,Reebok,572,-106,overture
+shop,Reliance Footprint,544,-125,overture
+shop,SHREE Maruti Enterprises,-164,-741,overture
+shop,Saraf Jewels,-854,-675,overture
+shop,Shiv Shakti Saundaryam,-742,-1205,overture
+shop,Shri Shyam Safe Company,996,-807,overture
+shop,Sintex - Ss & Company,364,-1407,overture
+shop,VISION HUB,-953,-1355,overture
+shop,Wooden Street,466,35,overture
+shop,ŠKODA India,1001,-802,overture
+temple:church,St. Mary's Orthodox Church,-651.6,-1344,checked
+temple:devi,श्री चौथ माता मंदिर|Chauth Mata Mandir,216,531,overture
+temple:devi,सिद्ध पीठ महाकाली मंदिर|Mahakali Mandir,515,489,overture
+temple:gurudwara,"गुरुद्वारा गुरु नानक दरबार|Gurdwara Guru Nanak Darbar, IL",-172,-485,checked
+temple:hanuman,श्री दास हनुमान जी मंदिर|Shri Das Hanuman Ji Mandir,-299.6,-45.2,checked
+temple:jain,जैन मंदिर|Jain Mandir,332,189,overture
+temple:krishna,"राधा कृष्ण मंदिर|Radha Krishna Mandir, Talwandi",-716.9,-1405,checked
+temple:mandir,आईएल मंदिर|IL Temple,-82,-649,checked
+temple:shiv,"शिव मंदिर|Shiv Mandir, Shiv Park",-584,-1422,checked
+temple:shiv,श्री पशुपतिनाथ महादेव मंदिर|Shri Pashupatinath Mahadeveshwar Mandir,2,-1323,overture
+temple:shiv,श्री पूर्णेश्वर महादेव मंदिर|Shree Purneshwer Mahadev Mandir,482.7,-454,checked
+temple:shiv,श्री सिद्धेश्वर महादेव मंदिर|Shri Sidheshwar Mahadev Mandir,-76.2,-39,checked
+temple:vishnu,श्री सत्यनारायण मंदिर|Satyanarayan Mandir,-347,173,overture
+xerox,Panchal Graphics,-873,-1017,overture
+hostel,BL Residency (Sahaj),-167,-177,checked
+hostel,BL Residency (Safal),-128,-88,checked
+hostel,Orient Studio & Apartment,-30,31,checked
+hostel,Arihant Boys Hostel,-21,-49,checked
+temple:shiv,प्रेम शिवालय|Prem Shivalaya,49,-785,checked
