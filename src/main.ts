@@ -1,3 +1,4 @@
+import { loadNames } from './game/naam';
 import { go, home, tour } from './game/tour';
 import { landmark, PLACES } from './world/landmarks';
 import * as THREE from 'three';
@@ -13,7 +14,7 @@ import { fresh, load, saveSettings, wipe } from './game/state';
 import { h } from './ui/ui';
 
 const test = new URLSearchParams(location.search).has('test'), over = () => document.getElementById('over')!;
-const g = new Game(document.getElementById('c') as HTMLCanvasElement); let live = false;
+const g = new Game(document.getElementById('c') as HTMLCanvasElement); let live = false; loadNames(g.e.city);
 /** The tapri at 2 AM behind the menu. */
 function scene() { const { P, T } = g; g.hour(2); g.wetTo = 0.9; g.e.scene.userData.x = 1; const q = T.W(0.05, 0, 2.44); P.teleport(q.x, q.z, T.ry - 0.35); P.pos.copy(q); P.frozen = true; P.override = 'sitSutta'; P.smoking = true; P.cine = { pos: T.W(-1.9, 1.15, 5.0), look: T.W(-1.15, 1.22, 1.2), fov: 44 }; g.ui.hud(false); g.busy = true; }
 function leave() { const P = g.P; P.cine = null; P.frozen = false; P.override = null; P.smoking = false; g.busy = false; g.ui.hud(true); }

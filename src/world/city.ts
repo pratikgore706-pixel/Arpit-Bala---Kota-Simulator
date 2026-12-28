@@ -131,6 +131,8 @@ export class City {
   ready(x: number, z: number, r: number) { const R = Math.ceil(r / C), cx = Math.floor(x / C), cz = Math.floor(z / C); for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) if (Math.hypot((cx + a + 0.5) * C - x, (cz + b + 0.5) * C - z) < r && !this.chunks.has(key(cx + a, cz + b))) return false; return true; }
   /** Shop counters near a point that need somebody behind them, closest first. */
   counters(x: number, z: number, r: number) { const l: { x: number; z: number; ry: number; kind: string; d: number }[] = []; for (const c of this.chunks.values()) { if (Math.hypot(c.cx - x, c.cz - z) > r + C) continue; for (const b of this.byChunk.get(c.key) ?? []) for (const q of b.keep ?? []) { const d = Math.hypot(q.x - x, q.z - z); if (d < r) l.push({ ...q, d }); } } return l.sort((p, q) => p.d - q.d); }
+  /** Builds the block around one house again, after its board has changed. */
+  redo(b: Bld) { for (const [k, l] of this.byChunk) { const c = this.chunks.get(k); if (!c || !l.includes(b)) continue; this.root.remove(c.group); c.group.traverse((o: any) => { o.geometry?.dispose(); o.userData.free?.(); }); c.circ.forEach((q: any) => q.off?.()); this.onDrop?.(c); this.chunks.delete(k); this.build(k); } this.reinstance(); this.far.loaded(this.chunks.keys()); }
   private build(k: string) {
     const [a, b] = k.split(',').map(Number), far = newBufs(), near = newBufs(), ch: Chunk = { key: k, group: new THREE.Group(), near: new THREE.Group(), lamps: [], cx: (a + 0.5) * C, cz: (b + 0.5) * C, circ: [], dyn: [], inst: [] }, R = rng(a * 73 + b * 1931 + 77);
     for (const o of this.byChunk.get(k) ?? []) { o.doors.length = 0; building(o, far, near, ch.lamps); }

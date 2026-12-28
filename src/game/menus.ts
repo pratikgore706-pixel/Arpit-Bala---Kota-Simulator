@@ -5,6 +5,7 @@ import { DOOR, type Door, type Game } from './game';
 import { LEVELS, ENDS } from './levels';
 import { light } from './mini';
 import { goIn, roomOf } from './rooms';
+import { nameless, writeName } from './naam';
 import { saveSettings, fresh, wipe } from './state';
 
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
@@ -38,6 +39,7 @@ export async function door(g: Game, d: Door) {
   if (k === 'bank') { if ((s.flags.atm ?? -9) === s.level * 10 + s.task) { g.ui.toast('ATM: "Papa ne agle task ke baad bheja hai"', 'bad'); void g.meme('bolu'); return; } s.flags.atm = s.level * 10 + s.task; g.gain({ cash: 300 }); g.ui.toast('Papa: "Beta, padh lena."', '', 3000); return; }
   if (k === 'police') { await g.talk(['Hawaldar: Report likhani hai ya khud hi report ho?', '!chup']); return; }
   if (real && (k === 'hostel' || k === 'hotel')) { g.a.fxs('bell'); g.ui.toast(pick(k === 'hotel' ? [`${nm}: "Namaste! Kamra chahiye?"`, `${nm}: "Mummy papa aa rahe hain? Kamra rakh dete hain."`] : [`${nm}: "Aaiye, room dekh lijiye."`, `${nm}: "Kis batch mein ho? Baitho, paani piyo."`, `${nm}: "Padhai kaisi chal rahi hai? Kuch chahiye toh bolna."`]), 'good', 3000); g.gain({ josh: 3 }, false); return; }
+  if (nameless(d.b) && g.free) { const r = await g.ask(null, 'Bina naam ka hostel', 'Open map mein iska naam nahi hai. Tum jaante ho?', [{ t: 'Ghanti bajao' }, { t: 'Asli naam likho', s: 'Board turant lag jaayega' }, { t: 'Chhodo' }]); if (r === 1) { await writeName(g, d.b); return; } if (r !== 0) return; }
   if (k === 'hostel' || k === 'hotel') { g.a.fxs('bell'); await g.meme('kya'); g.ui.toast(pick(['Andar se: "Kaun hai {bhosdike}?"', 'Andar se: "Parcel upar bhej do!"', 'Andar se: "Warden so rahe hain, bhaag!"']), '', 2600); g.gain({ izzat: -1 }, false); return; }
   await shop(g, k, real || d.b.story ? nm : ''); }
 
