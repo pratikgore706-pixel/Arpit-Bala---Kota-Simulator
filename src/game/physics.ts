@@ -21,7 +21,7 @@ export const KINDS: Record<string, Kind> = {
   gas: { geo: () => Props.gas('#ffffff'), h: [0.17, 0.33, 0.17], off: 0.33, mass: 12, cost: 1100, max: 80, heavy: 0.05, r: 0.32, sound: 'metal', name: 'Cylinder' },
   fruit: { geo: () => new THREE.SphereGeometry(0.05, 8, 6), h: [0.05, 0.05, 0.05], off: 0, mass: 0.2, cost: 0, max: 300, heavy: 0, r: 0.08, sound: 'soft', name: '' },
 };
-export type Item = { k: string; s: PropSpot; p: THREE.Vector3; q: THREE.Quaternion; body: RAPIER.RigidBody | null; hit: boolean; col: THREE.Color; chunk: unknown; ttl: number; off?: () => void; gone?: boolean; fuse?: number };
+export type Item = { k: string; s: PropSpot; p: THREE.Vector3; q: THREE.Quaternion; body: RAPIER.RigidBody | null; hit: boolean; col: THREE.Color; chunk: unknown; ttl: number; off?: () => void; gone?: boolean; fuse?: number; /** hits taken, and burnt out */ harm?: number; burnt?: boolean };
 /** everything that can be ridden or driven away */
 export const RIDES = ['cycle', 'scooter', 'bike', 'car', 'auto'];
 const FAR = new Set(RIDES);
@@ -42,9 +42,10 @@ export class Physics {
   private stand(i: Item) { const K = KINDS[i.k]; i.off?.(); const f = new THREE.Vector3(0, 0, 1).applyQuaternion(i.q), l = K.solid!.map(([d, r]) => this.city.addCircle(i.p.x + f.x * d, i.p.z + f.z * d, r)); i.off = () => { l.forEach((o) => o()); i.off = undefined; }; }
   remove(i: Item) { i.off?.(); if (i.body) this.world.removeRigidBody(i.body); i.body = null; i.gone = true; this.items.splice(this.items.indexOf(i), 1); }
   private wake(i: Item) { const K = KINDS[i.k]; const b = this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(i.p.x, i.p.y, i.p.z).setRotation(i.q).setLinearDamping(0.12).setAngularDamping(0.35).setCanSleep(true)); this.world.createCollider((i.k === 'fruit' ? RAPIER.ColliderDesc.ball(0.05) : RAPIER.ColliderDesc.cuboid(...K.h)).setMass(K.mass).setFriction(0.55).setRestitution(K.sound === 'plastic' ? 0.35 : 0.12), b); i.body = b; if (!i.hit) b.sleep(); return b; }
-  onBoom?: (p: THREE.Vector3, r: number) => void; onHiss?: (p: THREE.Vector3) => void;
+  onBoom?: (p: THREE.Vector3, r: number) => void; /** places where nothing may blow up */ quiet?: (p: THREE.Vector3) => boolean; onHiss?: (p: THREE.Vector3) => void;
   /** Push everything near a point outwards. Other cylinders catch fire a moment later. */
   blast(p: THREE.Vector3, r = 7.5) {
+    if (this.quiet?.(p)) return;
     for (const i of [...this.items]) {
       const dx = i.p.x - p.x, dz = i.p.z - p.z, d = Math.hypot(dx, dz); if (d > r || i.gone) continue;
       const k = 1 - d / r, n = d || 1, v = 5 + 15 * k; if (i.k === 'gas' && !i.fuse) i.fuse = 0.12 + d * 0.07; this.smash(i, (dx / n) * v, (dz / n) * v, p);

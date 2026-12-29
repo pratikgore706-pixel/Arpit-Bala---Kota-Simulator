@@ -172,6 +172,27 @@ export class City {
         if (i === 1) for (const r of rings) for (let q = 0; q < r.length; q++) { const u = r[q], v = r[(q + 1) % r.length]; const edge = (p: number, lo: number) => Math.abs(p - lo) < 0.06; if ((edge(u.x, a * T) && edge(v.x, a * T)) || (edge(u.x, a * T + T) && edge(v.x, a * T + T)) || (edge(u.y, b * T) && edge(v.y, b * T)) || (edge(u.y, b * T + T) && edge(v.y, b * T + T))) continue; const L = Math.hypot(v.x - u.x, v.y - u.y); kb.quad([v.x, 0, v.y], [u.x, 0, u.y], [u.x, y, u.y], [v.x, y, v.y], [0, 0, L * 0.5, 0.06], Math.floor(u.x + u.y) % 2 ? [0.9, 0.85, 0.55] : [0.75, 0.74, 0.7]); } } if (bf.verts) add(bf.geo(), m); if (kb.verts) add(kb.geo(), 'kerb'); });
     this.root.add(g); return g;
   }
+  private falls: { m: THREE.Matrix4; from: THREE.Matrix4; ax: THREE.Vector3; t: number; v: number }[] = [];
+  /** Street lamps and trees near a blast tip over, away from it. They stand again when this part of the city is built anew. */
+  fell(p: { x: number; y: number; z: number }, r: number, max = 6) {
+    const out: { kind: 'lamp' | 'tree'; x: number; z: number }[] = [];
+    for (const ch of this.chunks.values()) {
+      if (Math.hypot(ch.cx - p.x, ch.cz - p.z) > r + C) continue; const gone = new Set<THREE.Matrix4>();
+      for (const s of ch.inst) {
+        if ((s.k !== 'lamp' && !s.k.startsWith('bark')) || gone.has(s.m) || out.length >= max || this.falls.some((f) => f.m === s.m) || (s as { down?: boolean }).down) continue;
+        const e = s.m.elements, dx = e[12] - p.x, dz = e[14] - p.z, d = Math.hypot(dx, dz); if (d > r || Math.abs(e[13] - p.y) > 3.5) continue;
+        (s as { down?: boolean }).down = true; gone.add(s.m); const kind = s.k === 'lamp' ? 'lamp' : 'tree', l = d || 1; this.falls.push({ m: s.m, from: s.m.clone(), ax: new THREE.Vector3(dz / l, 0, -dx / l), t: 0, v: 0.35 }); out.push({ kind, x: e[12], z: e[14] });
+        for (const q of ch.circ as ({ x: number; z: number; off?: () => void })[]) if (Math.hypot(q.x - e[12], q.z - e[14]) < 0.2) { q.off?.(); q.off = undefined; }
+        if (kind === 'lamp') ch.lamps = ch.lamps.filter((q) => Math.hypot(q.x - e[12], q.z - e[14]) > 2 || q.y - e[13] < 5);
+      }
+      if (gone.size) ch.inst = ch.inst.filter((s) => !(gone.has(s.m) && (s.k === 'cone' || s.k === 'halo' || s.k === 'glow')));
+    }
+    if (out.length) this.reinstance(); return out;
+  }
+  tip(dt: number, land?: (x: number, z: number) => void) {
+    if (this.falls.length) this.cullT = 0; for (const f of [...this.falls]) { f.v += Math.sin(Math.max(0.12, f.t)) * 3.4 * dt; f.t += f.v * dt; let end = false; if (f.t > 1.52) { f.t = 1.52; f.v *= -0.22; if (Math.abs(f.v) < 0.25) end = true; land?.(f.from.elements[12] + f.ax.z * -3, f.from.elements[14] + f.ax.x * 3); }
+      const e = f.from.elements, x = e[12], y = e[13], z = e[14]; f.m.makeTranslation(x, y, z).multiply(new THREE.Matrix4().makeRotationAxis(f.ax, f.t)).multiply(new THREE.Matrix4().makeTranslation(-x, -y, -z)).multiply(f.from); if (end) this.falls.splice(this.falls.indexOf(f), 1); }
+  }
   private all: Record<string, InstSpot[]> = {}; private reach: Record<string, number> = { pole: 150, lamp: 170, glow: 230, cone: 110, halo: 230, bin: 60, thela: 100, cow: 80, auto: 110, car0: 120, car1: 120, car2: 120 };
   private reinstance() {
     for (const k in this.inst) this.all[k] = []; this.lamps.length = 0;

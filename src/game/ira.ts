@@ -49,7 +49,7 @@ export class Love {
   async bell() { const { g } = this; g.a.fxs('bell'); await g.talk([pick(['Warden: Ladke allowed nahi. Uncle bhi nahi.', 'Warden: Kaun? Bhai ho uske? Uske toh gyarah bhai hain.']), 'Arpit[maaf]: Galat gate, aunty.'], [], { cam: false }); if (this.state === 'home') g.ui.toast('Phone (P) se Ira ko neeche bulao', '', 3200); }
   // ---------- every frame
   /** May the two hold hands right now? */
-  private canHold() { const { g } = this, P = g.P, n = this.n; if (!n || this.state !== 'with' || this.scene || g.busy || P.veh || P.frozen || P.override || P.ch.rag || n.ch.rag || Math.abs(P.pos.y - n.pos.y) > 0.6) return false; return Math.hypot(n.pos.x - P.pos.x, n.pos.z - P.pos.z) < (this.hands.on ? 3 : 2.4); }
+  private canHold() { const { g } = this, P = g.P, n = this.n; if (!n || this.state !== 'with' || this.scene || g.busy || P.veh || P.frozen || P.override || P.aim !== null || P.ch.rag || n.ch.rag || Math.abs(P.pos.y - n.pos.y) > 0.6) return false; return Math.hypot(n.pos.x - P.pos.x, n.pos.z - P.pos.z) < (this.hands.on ? 3 : 2.4); }
   update(dt: number) {
     const { g } = this, P = g.P, n = this.n; if (!this.canHold()) this.hands.off(); if (this.state === 'home') return; if (this.state === 'wait') { if (Math.hypot(P.pos.x - this.door.x, P.pos.z - this.door.z) < 17 && P.speed < 6 && !g.busy) void this.come(); return; } if (!n) return;
     if (this.smokes) { this.cig.visible = n.ch.obj.visible && !n.ch.rag; if (this.cig.visible) { cigAt(n.ch, this.cig, n.act === 'sutta' && n.ch.speed < 0.1); if ((this.puff -= dt) < 0) { this.puff = 0.07; g.smoke.puff(V(0, 0, 0.082).applyMatrix4(this.cig.matrixWorld), V(0, 0.22, 0), 0.02, 1.8, 0.28, [1, 1, 1], 0.8); } } } else this.cig.visible = false;

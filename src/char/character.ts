@@ -65,7 +65,7 @@ export class Character {
     const seg = (x: string, y: string) => { const r = v5.copy(this.rest[y]).sub(this.rest[x]).normalize().clone(), t = v5.copy(this.pos[y]).sub(this.pos[x]).normalize().clone(); bas(m1, r, n0); bas(m2, t, n); this.q[x].setFromRotationMatrix(m2.multiply(m1.transpose())); }; seg(a, b); seg(b, c);
   }
   update(dt: number) {
-    this.t += dt; const run = this.act === 'run'; this.phase = (this.phase + cadence(this.speed, run) * dt) % 1; const T = Object.assign(this.tgt, base()); (POSES[this.act] ?? POSES.idle)(T, { t: this.t, phase: this.phase, speed: this.speed, turn: this.turn, seed: this.seed, a: this.a, drunk: this.drunk });
+    this.t += dt; this.a += dt; const run = this.act === 'run'; this.phase = (this.phase + cadence(this.speed, run) * dt) % 1; const T = Object.assign(this.tgt, base()); (POSES[this.act] ?? POSES.idle)(T, { t: this.t, phase: this.phase, speed: this.speed, turn: this.turn, seed: this.seed, a: this.a, drunk: this.drunk });
     if (this.drunk > 0) { T.cr += 0.18 * this.drunk * Math.sin(this.t * 1.1); T.cp += 0.12 * this.drunk * Math.sin(this.t * 0.8 + 1); T.hx += 0.06 * this.drunk * Math.sin(this.t * 1.1); T.nr += 0.25 * this.drunk * Math.sin(this.t * 0.9 + 2); }
     if (this.mod) for (const k in this.mod) T[k as keyof Pose] += this.mod[k as keyof Pose]!;
     this.blinkT -= dt; if (this.blinkT < 0.12) T.blink = 1; if (this.blinkT < 0) this.blinkT = 1.5 + Math.random() * 4; if (this.mouth > 0) { T.open = Math.max(T.open, 0.2 * Math.max(0, Math.sin(this.t * 13 + Math.sin(this.t * 7)) * 0.8 + 0.2 * Math.sin(this.t * 5.3))); this.mouth -= dt; }

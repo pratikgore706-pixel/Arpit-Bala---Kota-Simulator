@@ -3,13 +3,15 @@ export type Act = { id: string; t: string; d: string[]; group: string };
 const A = (group: string, l: [string, string, ...string[]][]): Act[] => l.map(([id, t, ...d]) => ({ id, t, d, group }));
 export const ACTS: Act[] = [
   ...A('Chalna', [['up', 'Aage / race', 'KeyW'], ['dn', 'Peeche', 'KeyS'], ['lt', 'Baayein', 'KeyA'], ['rt', 'Daayein', 'KeyD'], ['run', 'Bhaago / tez gaadi', 'ShiftLeft', 'ShiftRight'], ['jump', 'Brake / minigame', 'Space'], ['sneak', 'Jhuko', 'KeyC']]),
-  ...A('Kaam', [['use', 'Baat karo, uthao, andar jao', 'KeyE'], ['ride', 'Gaadi lo ya chhodo', 'KeyF'], ['sutta', 'Sutta', 'KeyQ'], ['kick', 'Laat', 'KeyX'], ['bomb', 'Sutli bomb', 'KeyB'], ['emote', 'Meme maaro', 'KeyG'], ['horn', 'Horn', 'KeyH'], ['auto', 'Auto-drive', 'KeyT']]),
+  ...A('Kaam', [['use', 'Baat karo, uthao, andar jao', 'KeyE'], ['ride', 'Gaadi lo ya chhodo', 'KeyF'], ['sutta', 'Sutta', 'KeyQ'], ['kick', 'Laat', 'KeyX'], ['hit', 'Maaro / hathiyaar chalao (ya left click)', 'KeyJ'], ['guard', 'Roko (dabaye rakho)', 'KeyV'], ['arms', 'Hathiyaar chuno', 'KeyZ'], ['bomb', 'Sutli bomb', 'KeyB'], ['emote', 'Meme maaro', 'KeyG'], ['horn', 'Horn', 'KeyH'], ['auto', 'Auto-drive', 'KeyT']]),
   ...A('Phone aur screen', [['phone', 'Phone, Ira ko call', 'KeyP', 'Tab'], ['map', 'Naksha', 'KeyM'], ['reel', 'Reel', 'KeyR'], ['photo', 'Photo mode', 'KeyN'], ['full', 'Poori screen', 'KeyL'], ['fps', 'FPS dikhao', 'KeyO']]),
 ];
+/** Weapons 5 to 10, on number keys that nothing else uses. */
+const MORE: Record<string, string> = { Digit5: 'k5', Digit6: 'k6', Digit7: 'k7', Digit8: 'k8', Digit9: 'k9', Digit0: 'k10' };
 /** These always work, whatever is chosen above. */
 const FIXED: Record<string, string> = { Escape: 'pause', Enter: 'ok', NumpadEnter: 'ok', Digit1: 'k1', Digit2: 'k2', Digit3: 'k3', Digit4: 'k4' }, SPARE: Record<string, string> = { ArrowUp: 'up', ArrowDown: 'dn', ArrowLeft: 'lt', ArrowRight: 'rt' };
 const KEY = 'sbh-keys'; let bound: Record<string, string[]> = {}, map: Record<string, string> = {};
-const build = () => { map = { ...SPARE }; for (const a of ACTS) for (const c of codes(a.id)) if (c) map[c] = a.id; Object.assign(map, FIXED); };
+const build = () => { map = { ...MORE, ...SPARE }; for (const a of ACTS) for (const c of codes(a.id)) if (c) map[c] = a.id; Object.assign(map, FIXED); };
 export const codes = (id: string): string[] => bound[id] ?? ACTS.find((a) => a.id === id)?.d ?? [];
 export const act = (code: string): string | undefined => map[code];
 /** Takes over what was read from a file or the browser, if it makes sense. */
@@ -28,11 +30,13 @@ const NAMES: Record<string, string> = { Space: 'Space', ShiftLeft: 'Shift', Shif
 export const codeName = (c?: string) => (!c ? '—' : NAMES[c] ?? c.replace(/^Key|^Digit/, '').replace('Numpad', 'Num '));
 // ---------- gamepad: the standard layout, numbers are the button positions
 export const PAD: string[] = ['use', 'jump', 'sutta', 'ride', 'kick', 'horn', 'sneak', 'run', 'phone', 'pause', 'bomb', 'photo', 'emote', 'auto', 'map', 'reel'];
+/** On foot in a fight or with a weapon out. */
+export const PAD_WAR: Record<number, string> = { 5: 'hit', 6: 'guard', 13: 'arms' };
 const XB = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'L3', 'R3', 'D↑', 'D↓', 'D←', 'D→'], PS = ['✕', '○', '□', '△', 'L1', 'R1', 'L2', 'R2', 'Share', 'Options', 'L3', 'R3', 'D↑', 'D↓', 'D←', 'D→'];
 export const gamepad = (): Gamepad | null => { try { for (const p of navigator.getGamepads?.() ?? []) if (p?.connected && p.buttons.length > 9) return p; } catch { /* not allowed here */ } return null; };
 export const padNames = () => (/054c|sony|dualsense|dualshock|wireless controller/i.test(gamepad()?.id ?? '') ? PS : XB);
 export const last = { pad: false, /** a menu took the last press; the game waits until the buttons are up */ hold: false };
 /** The name of the key or button for an action, for texts on the screen. */
-export const label = (id: string): string => { if (id === 'move') return last.pad ? 'Left stick' : ['up', 'lt', 'dn', 'rt'].map(label).join(' '); if (last.pad) { const i = PAD.indexOf(id); if (i >= 0) return padNames()[i]; } if (id === 'pause') return 'Esc'; return codeName(codes(id)[0]); };
+export const label = (id: string): string => { if (id === 'move') return last.pad ? 'Left stick' : ['up', 'lt', 'dn', 'rt'].map(label).join(' '); if (last.pad) { const w = Object.entries(PAD_WAR).find((q) => q[1] === id), i = w ? +w[0] : PAD.indexOf(id); if (i >= 0) return padNames()[i]; } if (id === 'pause') return 'Esc'; return codeName(codes(id)[0]); };
 /** Puts the current key names into a text: "[[use]] dabao" becomes "E dabao". */
 export const K = (s: string) => (s.includes('[[') ? s.replace(/\[\[(\w+)\]\]/g, (_, id: string) => label(id)) : s);
