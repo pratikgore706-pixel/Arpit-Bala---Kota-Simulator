@@ -48,7 +48,7 @@ export async function tour(g: Game) {
 export async function go(g: Game, id: string) {
   const q = PLACES.find((p) => p.id === id)!; g.a.horn(0.1, 340); if (!g.place) before = g.mark ? g.ui.$.todo.innerHTML : ''; g.busy = true; const first = !g.s.flags['been_' + id]; g.s.flags['been_' + id] = 1;
   await g.black(`<h2>${q.name}</h2><p>${q.sub}</p>`, async () => { await new Promise((r) => setTimeout(r, 60)); const L = landmark(g.e, id); g.P.dismount(false); g.P.teleport(L.X + L.start[0], L.Z + L.start[1], L.start[2]); enter(g, L); await g.stream(g.P.pos.x, g.P.pos.z, 90); g.people.crowd.forEach((n) => n.at(g.P.pos.x + 90, g.P.pos.z + 90)); }, 0.9);
-  g.busy = false; g.ui.todo(q.name, 'Ghoomo, chhedo, selfie lo'); if (first) { g.gain({ josh: 10 }); if (PLACES.every((p) => g.s.flags['been_' + p.id])) { g.gain({ izzat: 8, cash: 300 }); g.ui.toast('KOTA DARSHAN COMPLETE. Coaching ke alawa bhi sheher hai.', 'good', 5000); } } else if (id === 'river') void g.meme('haww', false);
+  g.busy = false; g.ui.todo(q.name, 'Ghoomo, chhedo, selfie lo'); if (first) { g.gain({ josh: 10 }); if (PLACES.every((p) => g.s.flags['been_' + p.id])) { g.gain({ izzat: 8, cash: 300 }); g.ui.toast('KOTA DARSHAN COMPLETE. Coaching ke alawa bhi sheher hai.', 'good', 5000); } } g.react('place');
 }
 export async function home(g: Game) { g.busy = true; await g.black('<h2>Wapas tapri</h2><p>Chai thandi ho rahi thi</p>', async () => { leavePlace(g); const p = g.T.W(0.5, 0, 3.4); g.P.dismount(false); g.P.teleport(p.x, p.z, g.T.ry + Math.PI); await g.stream(p.x, p.z, 90); }, 0.6); g.busy = false; if (g.mark && before) g.ui.$.todo.innerHTML = before; else if (!g.mark) g.ui.todo('Khula Kota', 'Phone mein kahani, naksha, Tabahi'); }
 

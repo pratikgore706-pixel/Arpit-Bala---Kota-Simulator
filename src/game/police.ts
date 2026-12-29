@@ -44,7 +44,7 @@ export class Chaser {
   /** His scooty goes down and he flies off it. The scooty stays on the road as a wreck. */
   crash(vx: number, vz: number, why = '') {
     const g = this.game; if (!this.riding || !this.bike || this.done) return; const q = this.bike; this.bike = null; this.g.visible = false; this.lamp.power = 0; const i = g.ph.add({ type: 'scooter', x: q.x, y: 0.05, z: q.z, ry: this.bikeYaw, col: '#e8e8ea' }, null, 60); g.ph.smash(i, vx, vz, g.P.pos); g.a.fxs('crash', 1);
-    for (let k = 0; k < 7; k++) g.smoke.puff(V(q.x, 0.4, q.z), V((R() - 0.5) * 3 + vx * 0.2, 0.7 + R(), (R() - 0.5) * 3 + vz * 0.2), 0.35, 0.9, 0.45, k < 3 ? [14, 8, 2] : [0.7, 0.62, 0.52]); this.drop(vx, vz); count('copfall'); if (why) g.ui.toast(why, 'good'); setTimeout(() => { if (!this.done) this.say(FELL); }, 700);
+    for (let k = 0; k < 7; k++) g.smoke.puff(V(q.x, 0.4, q.z), V((R() - 0.5) * 3 + vx * 0.2, 0.7 + R(), (R() - 0.5) * 3 + vz * 0.2), 0.35, 0.9, 0.45, k < 3 ? [14, 8, 2] : [0.7, 0.62, 0.52]); this.drop(vx, vz); count('copfall'); if (why) g.ui.toast(why, 'good'); g.react('copfall'); setTimeout(() => { if (!this.done) this.say(FELL); }, 700);
   }
   /** Gives up and rides away, out of sight before he is taken off the street. */
   quit() { if (this.doing === 'leave' || this.done) return; const g = this.game; g.cops = g.cops.filter((c) => c !== this); g.away.push(this); this.stun = 0; if (!this.ch.rag) this.set('leave'); this.out = null; if (!g.cops.length && g.free && !g.arms.on) g.a.play(g.e.sky.night > 0.5 ? 'night' : 'day'); }
@@ -61,7 +61,7 @@ export class Chaser {
     this.hid = d > 60 || (d > 26 && !this.see) ? this.hid + dt : Math.max(0, this.hid - dt * 2);
     if (this.life < 1e8) { if (this.hid > HIDE || this.t > this.life || (!this.bike && d > 32)) this.gone(); } else if (!this.bike && this.hid > 6 && this.doing === 'foot') { this.bike = this.p.clone(); this.g.visible = true; this.lamp.power = 2; this.sit(); this.set('ride'); /* in the story he finds another scooty, out of sight */ }
   }
-  private gone() { const g = this.game; this.quit(); if (this.lost) this.lost(); else if (!g.cops.length) { g.wild = 0; count('chakma'); g.ui.toast('Police ko chakma de diya!', 'good'); } }
+  private gone() { const g = this.game; this.quit(); if (this.lost) this.lost(); else if (!g.cops.length) { g.wild = 0; count('chakma'); g.ui.toast('Police ko chakma de diya!', 'good'); g.react('lost'); } }
   /** The next point to go to: straight at the player when he is in sight, otherwise along his trail. */
   private target(d: number) { const P = this.game.P; if (this.see && d < 22) { this.trail = [P.pos.clone().setY(0)]; return P.pos; } for (let i = this.trail.length - 1; i > 0; i--) if (Math.hypot(this.trail[i].x - this.p.x, this.trail[i].z - this.p.z) < 3) { this.trail.splice(0, i); break; } const T = this.trail[0]; if (T && this.trail.length > 1 && Math.hypot(T.x - this.p.x, T.z - this.p.z) < 1.4) this.trail.shift(); return this.trail[0] ?? P.pos; }
 
@@ -112,7 +112,7 @@ export class Chaser {
     // somebody else has him already
     if (g.cops.some((c) => c !== this && c.arresting)) { this.set('watch'); return; }
     // he runs out of breath, which is the chance to get away
-    const T = this.target(d), was = this.wind, run = this.wind > 0; this.wind = run ? this.wind - dt * (d > 3 ? 1 : 0.4) : this.wind + 0; if (was > 0 && this.wind <= 0) { this.wind = -4; this.say(PUFF); } if (this.wind < 0) { this.wind += dt; if (this.wind >= 0) this.wind = 7; }
+    const T = this.target(d), was = this.wind, run = this.wind > 0; this.wind = run ? this.wind - dt * (d > 3 ? 1 : 0.4) : this.wind + 0; if (was > 0 && this.wind <= 0) { this.wind = -4; this.say(PUFF); g.react('puff'); } if (this.wind < 0) { this.wind += dt; if (this.wind >= 0) this.wind = 7; }
     const top = (run ? 4.7 : 2.9) * g.level.cop, v = d > 1.05 ? this.go(T.x, T.z, d < 3 && pv < 1 ? 2.4 : top, dt) : 0; if (!v) this.face(P.pos, dt);
     // a hand on the collar takes a moment: run, or hit him
     const reach = d < 1.55 && Math.abs(P.pos.y - this.p.y) < 1.5 && this.at > 0.9 && (!P.veh || pv < 3); this.grab = reach ? this.grab + (dt / 0.85) * g.level.time : Math.max(0, this.grab - dt * 1.4); if (this.grab > 0.05) this.act = 'haul'; this.show(dt, v, this.grab > 0.05); if (this.grab >= 1) this.start();
@@ -132,7 +132,7 @@ export class Chaser {
 
   // ---------- the arrest
   private start() {
-    const g = this.game, P = g.P; if (P.ch.rag || P.frozen || g.busy || g.place || g.cops.some((c) => c.arresting)) { this.grab = 0; return; } this.set('arrest'); this.step = 'halt'; this.hits = 0; P.auto = null; P.frozen = true; P.smoking = false; g.fight.hold(); this.say(GRAB); g.a.fxs('whistle'); P.kick(0.3); for (const c of g.cops) if (c !== this && c.doing === 'foot') c.set('watch');
+    const g = this.game, P = g.P; if (P.ch.rag || P.frozen || g.busy || g.place || g.cops.some((c) => c.arresting)) { this.grab = 0; return; } this.set('arrest'); this.step = 'halt'; this.hits = 0; P.auto = null; P.frozen = true; P.smoking = false; g.fight.hold(); this.say(GRAB); g.a.fxs('whistle'); g.react('caught'); P.kick(0.3); for (const c of g.cops) if (c !== this && c.doing === 'foot') c.set('watch');
   }
   private next(s: Step) { this.step = s; this.at = 0; this.hits = 0; }
   private arrest(dt: number, d: number) {
@@ -189,11 +189,11 @@ export function hidden(g: Game, dist: number) { const back = g.P.veh ? Math.PI /
 /** when the next one may join in */ let more = 0;
 /** Free roam outside of Tabahi mode: too much trouble brings one policeman, and more trouble brings his friends. */
 export function patrol(g: Game) {
-  const most = g.e.quality === 'lite' || g.e.quality === 'low' ? 2 : 3; if (!g.free || g.arms.on || g.tabahi || g.place || g.busy || g.cops.length >= most || g.wild <= 14000 || (g.cops.length && g.e.time < more)) return; const P = g.P, first = !g.cops.length; g.wild = 0; more = g.e.time + 14; g.cops.push(new Chaser(g, 'warden', hidden(g, 38), P.veh && SPEC[P.veh.kind].box ? 14 : 12.5, () => busted(g), 60)); g.a.fxs('siren'); if (!first) { g.ui.toast('Aur police aa gayi!', 'bad'); return; }
-  g.ui.toast('Police peeche hai! Nazar se door ho jao, ya takkar maaro', 'bad', 4200); g.input.buzz(0.6); g.a.play('chase');
+  const most = g.e.quality === 'lite' || g.e.quality === 'low' ? 2 : 3; if (!g.free || g.arms.on || g.tabahi || g.place || g.busy || g.cops.length >= most || g.wild <= 14000 || (g.cops.length && g.e.time < more)) return; const P = g.P, first = !g.cops.length; g.wild = 0; more = g.e.time + 14; g.cops.push(new Chaser(g, 'warden', hidden(g, 38), P.veh && SPEC[P.veh.kind].box ? 14 : 12.5, () => busted(g), 60)); g.a.fxs('siren'); if (!first) { g.ui.toast('Aur police aa gayi!', 'bad'); g.react('more'); return; }
+  g.ui.toast('Police peeche hai! Nazar se door ho jao, ya takkar maaro', 'bad', 4200); g.input.buzz(0.6); g.a.play('chase'); g.react('cops');
 }
 /** What it costs to be caught in free roam. */
-function busted(g: Game) { g.wild = 0; g.gain({ cash: -Math.min(g.s.cash, 800), izzat: -6 }); const i = g.love.state === 'with' ? g.love.n : null; void g.talk(i ? ['Ira[angry]: Uncle, chhod dijiye. Akal se kaccha hai, dil ka achha hai.', 'Arpit[maaf]: Sir galti se mistake ho gaya. Ye lo chai paani.', 'Ira[joke]: Gaal dikhao. Haan, paanchon ungli chhapi hai.'] : ['Arpit[maaf]: Sir galti se mistake ho gaya. Ye lo chai paani.', '!maaf'], i ? [i] : []); }
+function busted(g: Game) { g.wild = 0; g.gain({ cash: -Math.min(g.s.cash, 800), izzat: -6 }); const i = g.love.state === 'with' ? g.love.n : null; void g.talk(i ? ['Ira[angry]: Uncle, chhod dijiye. Akal se kaccha hai, dil ka achha hai.', 'Arpit[maaf]: Sir galti se mistake ho gaya. Ye lo chai paani.', '!maaf', 'Ira[joke]: Gaal dikhao. Haan, paanchon ungli chhapi hai.'] : ['Arpit[maaf]: Sir galti se mistake ho gaya. Ye lo chai paani.', '!maaf'], i ? [i] : []); }
 
 let el: HTMLElement | null = null;
 /** The bar that says how close they are to catching him, or how close he is to losing them. */
