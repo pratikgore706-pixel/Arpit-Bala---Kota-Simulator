@@ -12,6 +12,16 @@ Cloudflare: build command `npm run build`, output directory `dist`.
 
 `tools/get_heights.py` then `tools/build_city.py` make `public/data/city.json` from public map data. Only the areas where students live and study are built, plus the real streets that join them. Roads, bridges, flyover positions, the canal and house outlines are real; flyover height, colours, most colours and temple designs are not in the data and were made for the game. Coaching names are changed on purpose. The underpass at Gobariya Bawdi is drawn at ground level. Swastik Park and the ice cream corner next to it were placed from a local's memory; the map data only shows an empty block there.
 
+Three more tools finish that file, in this order: `add_names.py` (more names on the boards), `relief.py` (the hills of Oxygen Park), `add_north.py` (the riverfront and both ends of the highway). Each one can be run again on its own after a change, and house numbers never move, so saves and the story keep working.
+
+### How the streets are made
+
+- Fronts: `src/world/building.ts` puts a house together from `facade.ts`, `porch.ts` and `walls.ts`; `src/gfx/skin.ts` holds plaster, brick, stone and tiles, `src/gfx/window.ts` and `src/gfx/rooms.ts` the glass and the rooms and shops behind it. Boards are drawn by `src/gfx/board.ts`.
+- Blocks, ground, ghats and places by the highway are put together over several frames (generators with a time limit per frame, see `City.update`). Do not build a whole block in one go: that is a visible stop while driving.
+- Trees, park and plants: `trees.ts`, `park.ts`, `hilltops.ts`, `lawn.ts`, `wild.ts`. Far houses and trees: `faraway.ts`, `horizon.ts`.
+- Riverfront: `river.ts`, `ghats.ts`, `mahal.ts`, `crossings.ts`. Highway: `highway.ts`, `heavy.ts`, `crops.ts`. The river is shorter than the real one (about half), its ghats follow published descriptions, and the toll plaza, the dhaba and the petrol pump have made-up names.
+- Statues, cows, dogs and the bodies of car, auto and scooter are smooth solids written by `tools/statues.py` and `tools/animals.py` (both use `tools/solids.py`) into `public/data/*.bin`. The sandstone of the palaces is drawn by `tools/make_stone.py`.
+
 ### Rooms
 
 City Mall, temples, messes, cafes, Room 302, classrooms, hospitals and the Garh can be entered. `src/world/inside.ts` builds a room only when its door is opened, `src/game/rooms.ts` holds what can be done in it. The rooms are the game's own design, not copies of the real interiors. The fronts of City Mall and the Talwandi Radha Krishna temple (`src/world/famous.ts`, `src/world/mandir.ts`) are modelled after photos of the real ones.
@@ -20,7 +30,11 @@ City Mall, temples, messes, cafes, Room 302, classrooms, hospitals and the Garh 
 
 In the game, a hostel with no name lets the player write its real name at the door (`src/game/naam.ts`). It is kept in that browser only and can be copied out as lines for the file below.
 
-`tools/real_places.csv` holds the real names (kind, name, x, z, source). Add a line and run `tools/build_city.py`; the name goes to the nearest fitting building. Sources: `overture` is open data, `checked` was read one by one on a public map, `Pratik` is local knowledge. A building without a confirmed name keeps a plain board such as BOYS HOSTEL. Coaching brands stay twisted on purpose. Buildings with a real name are marked `real`: the story's thefts, raids and bad food only use made-up places (`own(...)` in `src/game/game.ts`), and a real place only answers in a friendly way.
+`tools/real_places.csv` holds the real names (kind, name, x, z, source). Add a line and run `tools/build_city.py`; the name goes to the nearest fitting building. Sources: `overture` is open data, `checked` was read one by one on a public map, `Pratik` is local knowledge. A building without a confirmed name keeps a plain board such as BOYS HOSTEL. Coaching brands stay twisted on purpose.
+
+`tools/more_places.csv` holds 365 more names, with one more column that says how sure the place is: `exact` (184, position from open map data), `plot` (50, worked out from the plot number in public listings) and `area` (131, the colony is right, the exact house is a guess). A kind that starts with `up:` is a class, library or clinic on an upper floor. Add a line and run `tools/add_names.py`. Nothing in it was copied from Google Maps.
+
+Buildings with a real name are marked `real`: the story's thefts, raids and bad food only use made-up places (`own(...)` in `src/game/game.ts`), and a real place only answers in a friendly way.
 
 Oxygen Park (City Park) has its real sights, at their published sizes where known; their exact spots inside the park and all temple designs are the game's own.
 
@@ -31,4 +45,4 @@ Oxygen Park (City Park) has its real sights, at their published sizes where know
 
 ## Budget for weak laptops (Settings, Graphics, "i3")
 
-Most for one frame at six measured places, looking all round at night: 345 draw calls, 0.78 million triangles, about 150 MB of textures. Auto picks it by itself when the lighter steps are still too slow.
+Most for one frame at eleven measured places, looking all round by day and at night: 418 draw calls, 1.2 million triangles (0.7 million is usual), about 150 MB of textures. Auto picks it by itself when the lighter steps are still too slow.

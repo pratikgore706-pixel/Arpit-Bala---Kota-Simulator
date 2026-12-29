@@ -21,7 +21,10 @@ export class Cast {
   mesh(geo: THREE.BufferGeometry, p?: THREE.Vector3) { const m = new THREE.Mesh(geo, this.g.e.city.mats.prop); m.castShadow = m.receiveShadow = true; return this.obj(m, p) as THREE.Mesh; }
   watch(n: Npc, r?: number, a?: number) { const w = new Watcher(this.g, n, r, a); this.w.push(w); return w; }
   drop(o: THREE.Object3D) { this.g.e.scene.remove(o); this.objs = this.objs.filter((q) => q !== o); }
-  end() { for (const n of this.list) this.g.people.drop(n); for (const o of this.objs) this.g.e.scene.remove(o); for (const w of this.w) w.off(); this.list = []; this.objs = []; this.w = []; }
+  private lamps: object[] = [];
+  /** A soft light on the faces of an evening scene. */
+  lamp(p: P2 & { y: number }, power = 1.1) { const l = { x: p.x, y: p.y, z: p.z, color: new THREE.Color(1, 0.86, 0.7), power, radius: 7, w: 1 }; this.lamps.push(l); this.g.e.extra.push(l); }
+  end() { for (const n of this.list) this.g.people.drop(n); for (const o of this.objs) this.g.e.scene.remove(o); for (const w of this.w) w.off(); this.g.e.extra = this.g.e.extra.filter((l) => !this.lamps.includes(l)); this.lamps = []; this.list = []; this.objs = []; this.w = []; }
 }
 const near = (g: Game, p: P2, r: number) => Math.hypot(g.P.pos.x - p.x, g.P.pos.z - p.z) < r;
 /** Place on the street beside a point, moved along the street. */

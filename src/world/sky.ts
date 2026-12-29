@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { G } from '../gfx/shared';
+import { SKY } from '../gfx/window';
 
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const mix = (a: number[], b: number[], t: number) => a.map((v, i) => v + (b[i] - v) * t);
@@ -13,7 +14,7 @@ export class Sky {
   dome: THREE.Mesh; night = 1; private u: any; get uniforms() { return this.u; } private env?: THREE.WebGLRenderTarget; private pm: THREE.PMREMGenerator; private envHour = -99; private envScene = new THREE.Scene();
   constructor(r: THREE.WebGLRenderer, private scene: THREE.Scene) {
     this.pm = new THREE.PMREMGenerator(r);
-    this.u = { zen: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, sunC: { value: new THREE.Color() }, sunD: { value: new THREE.Vector3(0, 1, 0) }, moonD: { value: new THREE.Vector3(-0.45, 0.55, -0.7).normalize() }, night: G.night, noiseT: G.noise, time: G.time, cl: { value: 0.5 } };
+    this.u = { ...SKY, moonD: { value: new THREE.Vector3(-0.45, 0.55, -0.7).normalize() }, night: G.night, noiseT: G.noise, time: G.time, cl: { value: 0.5 } };
     const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: this.u,
       vertexShader: `varying vec3 d; void main(){ d=position; vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.); gl_Position=p.xyww; }`,
       fragmentShader: `varying vec3 d; uniform vec3 zen,hor,sunC,sunD,moonD; uniform float night,time,cl; uniform sampler2D noiseT;
@@ -36,12 +37,12 @@ export class Sky {
     const day = smooth(-0.08, 0.22, el), dusk = smooth(-0.22, 0.02, el) * (1 - smooth(0.12, 0.5, el)); this.night = 1 - smooth(-0.1, 0.12, el); G.night.value = this.night;
     const z = mix(mix([0.006, 0.009, 0.022], [0.03, 0.15, 0.62], day), [0.09, 0.13, 0.30], dusk * 0.5), h = mix(mix([0.030, 0.027, 0.036], [0.30, 0.54, 0.92], day), [0.95, 0.44, 0.14], dusk * 0.62);
     this.u.zen.value.setRGB(z[0], z[1], z[2]); this.u.hor.value.setRGB(h[0], h[1], h[2]); const sc = mix([1, 0.42, 0.15], [1, 0.93, 0.8], smooth(0.02, 0.45, el)).map((v) => v * smooth(-0.06, 0.06, el)); this.u.sunC.value.setRGB(sc[0], sc[1], sc[2]); this.u.cl.value = this.clouds * (0.5 + 0.5 * this.night) + 0.42 * day;
-    G.fogColor.value.setRGB(h[0] * 0.8, h[1] * 0.8, h[2] * 0.82); G.fogDensity.value = (0.0055 * this.night + 0.0013 * (1 - this.night)) * this.haze;
-    if (this.night < 0.6) { this.sun.color.setRGB(sc[0], sc[1], sc[2]); this.sun.intensity = 6.6 * smooth(-0.02, 0.25, el) * (1 - this.clouds * 0.25); this.sun.position.copy(target).addScaledVector(sd, 110); }
+    G.fogColor.value.setRGB(h[0] * 0.8, h[1] * 0.8, h[2] * 0.82); G.fogDensity.value = (0.0055 * this.night + 0.00085 * (1 - this.night)) * this.haze;
+    if (this.night < 0.6) { this.sun.color.setRGB(sc[0], sc[1], sc[2]); this.sun.intensity = 7.4 * smooth(-0.02, 0.25, el) * (1 - this.clouds * 0.25); this.sun.position.copy(target).addScaledVector(sd, 110); }
     else { this.sun.color.setRGB(0.55, 0.68, 1); this.sun.intensity = 0.22; this.sun.position.copy(target).addScaledVector(this.u.moonD.value, 110); }
     // keep the shadow map from crawling
     const st = 90 / 2048 * 8; this.sun.target.position.set(Math.round(target.x / st) * st, 0, Math.round(target.z / st) * st); this.sun.position.sub(target).add(this.sun.target.position); this.sun.target.updateMatrixWorld();
-    this.hemi.color.setRGB(...(mix([0.10, 0.12, 0.2], [0.86, 0.82, 0.78], day) as [number, number, number])); this.hemi.groundColor.setRGB(...(mix([0.045, 0.036, 0.035], [0.80, 0.60, 0.42], day) as [number, number, number])); this.hemi.intensity = 0.55 + 0.35 * day;
+    this.hemi.color.setRGB(...(mix([0.10, 0.12, 0.2], [0.62, 0.74, 0.96], day) as [number, number, number])); this.hemi.groundColor.setRGB(...(mix([0.045, 0.036, 0.035], [0.62, 0.50, 0.37], day) as [number, number, number])); this.hemi.intensity = 0.55 + 0.17 * day;
     this.dome.position.copy(target);
     if (force || Math.abs(H - this.envHour) > 0.5) { this.envHour = H; const old = this.env; this.env = this.pm.fromScene(this.envScene, 0, 0.1, 10); this.scene.environment = this.env.texture; this.scene.environmentIntensity = 0.55 - 0.33 * day; old?.dispose(); }
   }  private inside(target: THREE.Vector3, o: { hemi: number; env: number; warm: number }) {

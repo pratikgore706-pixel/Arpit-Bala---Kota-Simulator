@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import type { Game } from './game';
 import type { Npc } from './people';
 import { Cast, seat } from './levels';
-import { enter, leavePlace, quiet, ringBell } from './tour';
+import { enter, leavePlace, quiet } from './tour';
+import { BELL } from './riverside';
 import { landmark, type Place } from '../world/landmarks';
 import { h } from '../ui/ui';
 
@@ -29,8 +30,12 @@ const say = (g: Game, lines: string[], who: Npc[] = []) => g.talk(lines, who, { 
 /** Every ending closes at its own spot in Kota. */
 const SCENES: Record<string, (g: Game, C: Cast) => Promise<void>> = {
   topper: async (g, C) => {
-    let L!: Place; await g.black('<h2>RESULT DAY</h2><p>Chambal Riverfront, shaam 6:20</p>', async () => { L = await stage(g, 'river', 18.35, [-43, 8.6, -2.2], 'talk', { pos: [-37.5, 1.5, 13.5], look: [-46, 3.6, 5], fov: 50, drift: [-0.12, 0.03, 0] }); for (const [m, n, x, z] of [['golu', 'Golu', -41.4, 9.8], ['stud2_lo', 'Vicky', -44.8, 10.2], ['pappu', 'Pappu', -40.2, 7.9]] as const) C.add(m, n, V(L.X + x, 0, L.Z + z), V(L.X - 43, 0, L.Z + 8.6), 'talk'); }, 1);
-    await g.wait(1); await say(g, ['Golu: Bhai. Site khul gayi. Tera naam... pehle page par hai.', 'Vicky: Pehle page par? PEHLI LINE par hai!', 'Arpit[point]: Ek saal se sab pooch rahe the result mein kya aayega. Ab suno.'], C.list); ringBell(g); g.P.kick(0.8); shot(g, L, { pos: [-43.6, 1.1, 18.5], look: [-45.6, 5.6, 3], fov: 58, drift: [0.12, 0.06, 0.3] }); C.list.forEach((n) => n.do('dance')); g.P.override = 'dance'; await g.wait(2.6);
+    const at = (x: number, z: number) => V(BELL.x + x, g.e.city.height(BELL.x + x, BELL.z + z, 1), BELL.z + z), film = (p: number[], l: number[], fov: number, drift: number[]) => shot(g, null, { pos: [BELL.x + p[0], p[1], BELL.z + p[2]], look: [BELL.x + l[0], l[1], BELL.z + l[2]], fov, drift });
+    await g.black('<h2>RESULT DAY</h2><p>Chambal Riverfront, shaam 6:20</p>', async () => {
+      const a = at(4.5, -9.5); g.P.dismount(false); g.hour(18.35); g.P.teleport(a.x, a.z, -0.94); g.P.frozen = true; g.P.override = 'talk'; film([10, 1.5, -15], [1.5, 3.6, -6], 50, [-0.12, 0.03, 0]); await g.stream(BELL.x, BELL.z, 130);
+      for (const n of g.people.crowd) if (n.pos.distanceTo(a) < 24) n.at(a.x - 60, a.z - 14); for (const [m, n, x, z] of [['golu', 'Golu', 6.4, -9.0], ['stud2_lo', 'Vicky', 3.4, -11.4], ['pappu', 'Pappu', 6.5, -7.1]] as const) C.add(m, n, at(x, z), a, 'talk'); C.lamp(at(7, -12).setY(3.2));
+    }, 1);
+    await g.wait(1); await say(g, ['Golu: Bhai. Site khul gayi. Tera naam... pehle page par hai.', 'Vicky: Pehle page par? PEHLI LINE par hai!', 'Arpit[point]: Ek saal se sab pooch rahe the result mein kya aayega. Ab suno.'], C.list); g.e.city.river?.ring(); g.a.fxs('ghanta'); g.P.kick(0.8); film([11.5, 1.2, -13.5], [1, 6, -2], 62, [0.12, 0.06, -0.3]); C.list.forEach((n) => n.do('dance')); g.P.override = 'dance'; await g.wait(2.6);
   },
   empire: async (g, C) => {
     let L!: Place; await g.black('<h2>RESULT DAY</h2><p>Seven Wonders Park, raat 8 baje</p>', async () => { L = await stage(g, 'wonders', 20, [-0.7, 30, 0.6], 'talk', { pos: [4.2, 1.35, 34.2], look: [-1.4, 3.1, 22], fov: 48, drift: [-0.08, 0.02, 0] }); C.add('ira', 'Ira', V(L.X + 0.6, 0, L.Z + 30), V(L.X - 0.7, 0, L.Z + 30), 'talk'); }, 1);

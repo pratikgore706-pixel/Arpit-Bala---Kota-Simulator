@@ -5,11 +5,10 @@ import { startAuto } from './auto';
 import { roomOf } from './rooms';
 
 /** Places for a trip with Ira. `x, z` is in the city; `far` is a sight outside it, reached at the end of a fast ride along the main road. */
-export type Trip = { t: string; s: string; x: number; z: number; far?: string; door?: RegExp; say: [string, string] };
+export type Trip = { t: string; s: string; x: number; z: number; far?: string; door?: RegExp; /** where the two walk to for the picture, and what is seen behind them there */ stand?: [number, number, number, number]; say: [string, string] };
 const EXITS: [number, number][] = [[42, -1215], [-330, 584], [492, -623], [535, 266], [-904, -1140]];
 const L: Omit<Trip, 'x' | 'z'>[] = [
   { t: 'Seven Wonders', s: 'Taj Mahal ke saamne photo', far: 'wonders', say: ['Taj Mahal! Chhota hai, par feeling poori.', 'Tumhare aage woh bhi chhota hai.'] },
-  { t: 'Chambal Riverfront', s: 'Nadi, roshni, thandi hawa', far: 'river', say: ['Yahan har shaam aa sakte hain kya?', 'Har shaam. Syllabus ke baad. Matlab kabhi bhi.'] },
   { t: 'Garh Palace', s: 'Raja rani wali feeling', far: 'garh', say: ['Rani jaisa feel ho raha hai.', 'Rani toh tum ho. Main bas auto wala.'] },
   { t: 'Hanging Bridge', s: 'Sabse unchi, sabse tez', far: 'bridge', say: ['Itni oonchai! Haath pakdo mera.', 'Bas yahi toh sunna tha.'] },
 ];
@@ -17,6 +16,7 @@ export const trips = (g: Game): Trip[] => {
   const P = g.P.pos, far = EXITS.map(([x, z]) => ({ x, z, d: Math.hypot(x - P.x, z - P.z) })).sort((a, b) => Math.abs(a.d - 750) - Math.abs(b.d - 750))[0];
   return ([
     { t: 'City Mall', s: 'Escalator, film, food court. Andar bhi jaayenge', x: 519, z: -111, door: /^city mall/i, say: ['Shopping! Tumhara wallet ro raha hai?', 'Wallet hai hi kahan?'] },
+    { t: 'Chambal Riverfront', s: 'Nadi, roshni, thandi hawa. Lamba raasta', x: -300, z: -1640, stand: [-306, -1688.6, -306, -1900], say: ['Yahan har shaam aa sakte hain kya?', 'Har shaam. Syllabus ke baad. Matlab kabhi bhi.'] },
     ...L.map((q) => ({ ...q, x: far.x, z: far.z })),
     { t: 'Oxygen Park', s: 'Hariyali, Tree Man, shaanti', x: 197, z: -713, say: ['Kitni shaanti hai yahan.', 'Haan. Bas mera dil shor kar raha hai.'] },
     { t: 'Radha Krishna Mandir', s: 'Dua wali deewar, saath mein', x: -743, z: -1391, door: /Radha Krishna Mandir/i, say: ['Deewar par kya likhoge?', 'Tumhara naam. Rank baad mein.'] },

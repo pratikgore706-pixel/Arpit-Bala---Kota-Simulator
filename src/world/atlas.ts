@@ -1,12 +1,13 @@
 import * as THREE from 'three';
+import { boardMat, FB, FH, FK, FR, fit, NEON, paintMask, PAINTED, SignBuf } from '../gfx/board';
+import { thin } from '../gfx/shared';
+import { hex } from './geo';
 
 /** All painted textures: signboards, hoardings, windows, railings and shop interiors. Everything is drawn here, coaching brands are changed on purpose. Real shop and hostel names are painted in boards.ts. */
-const FB = '"Baloo 2","Baloo Dev",sans-serif', FR = '"Rozha One","Rozha Dev",serif', FK = 'Khand,"Khand Dev",sans-serif', FH = 'Kalam,"Kalam Dev",cursive';
 export const FONT = FH; let sd = 5; const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
 const pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)];
 const cv = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')!] as const; };
-export const tex = (c: HTMLCanvasElement, srgb = true, aniso = 8) => { const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; return t; };
-function fit(g: CanvasRenderingContext2D, s: string, x: number, y: number, w: number, px: number, font: string, weight = '') { let p = px; do { g.font = `${weight} ${p}px ${font}`; p -= 2; } while (g.measureText(s).width > w && p > 8); g.fillText(s, x, y); return p; }
+export const tex = (c: HTMLCanvasElement, srgb = true, aniso = 8, whole = false) => { const t = new THREE.CanvasTexture(whole ? c : thin(c)); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; return t; };
 
 export type SignKind = 'hostel' | 'coaching' | 'hotel' | 'food' | 'cafe' | 'gym' | 'medical' | 'hospital' | 'books' | 'kirana' | 'salon' | 'bank' | 'temple' | 'mobile' | 'cloth' | 'police' | 'mess' | 'xerox' | 'kachori' | 'shop';
 // [kind, big line, small line, background, ink, style]
@@ -31,25 +32,13 @@ export const SIGN_COLS = 4, SIGN_ROWS = 20;
 /** Sign made for one particular building, or -1. */
 export const signNamed = (n?: string) => (n ? SIGNS.findIndex((s) => s[1] === n) : -1);
 
-/** One signboard: glossy flex, painted with a border, or neon letters. */
-export function paintBoard(g: CanvasRenderingContext2D, W: number, H: number, a: string, b: string, bg: string, ink: string, st: number, i: number) {
-  g.beginPath(); g.rect(0, 0, W, H); g.clip();
-  g.fillStyle = bg; g.fillRect(0, 0, W, H); g.textAlign = 'center'; g.textBaseline = 'middle';
-  if (st === 0) { const q = g.createLinearGradient(0, 0, 0, H); q.addColorStop(0, 'rgba(255,255,255,.18)'); q.addColorStop(1, 'rgba(0,0,0,.25)'); g.fillStyle = q; g.fillRect(0, 0, W, H); g.fillStyle = ink; g.globalAlpha = .9; g.fillRect(0, H - 34, W, 34); g.globalAlpha = 1; g.fillStyle = ink; g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowOffsetY = 3; fit(g, a, W / 2, 50, W - 40, 66, i % 2 ? FK : FB, '800'); g.shadowColor = 'transparent'; g.fillStyle = bg; fit(g, b, W / 2, H - 15, W - 24, 24, FB, '700'); }
-  else if (st === 1) { g.strokeStyle = ink; g.lineWidth = 7; g.strokeRect(8, 8, W - 16, H - 16); g.lineWidth = 2; g.strokeRect(16, 16, W - 32, H - 32); g.fillStyle = ink; fit(g, a, W / 2, 52, W - 60, 58, FR); g.fillStyle = '#222'; fit(g, b, W / 2, 96, W - 60, 24, FH, '700'); }
-  else { g.strokeStyle = ink; g.lineWidth = 4; g.shadowColor = ink; g.shadowBlur = 16; g.strokeRect(9, 9, W - 18, H - 18); g.fillStyle = ink; fit(g, a, W / 2, 50, W - 50, 60, FB, '800'); fit(g, b, W / 2, 98, W - 50, 24, FH, '700'); }
+/** Stock boards for places without a name of their own, all on one sheet. */
+export function signMat() {
+  const W = 512, H = 128, [c, g] = cv(W * SIGN_COLS, H * SIGN_ROWS); SIGNS.slice(0, SIGN_COLS * SIGN_ROWS).forEach(([, a, b, , , st], i) => { g.save(); g.translate((i % SIGN_COLS) * W, Math.floor(i / SIGN_COLS) * H); paintMask(g, W, H, a, b, st, i); g.restore(); });
+  return boardMat(tex(c, false));
 }
-export function signAtlas() {
-  const W = 512, H = 128, [c, g] = cv(W * SIGN_COLS, H * SIGN_ROWS), [e, f] = cv(W * SIGN_COLS / 2, H * SIGN_ROWS / 2); f.fillStyle = '#000'; f.fillRect(0, 0, e.width, e.height);
-  SIGNS.slice(0, SIGN_COLS * SIGN_ROWS).forEach(([, a, b, bg, ink, st], i) => {
-    const x = (i % SIGN_COLS) * W, y = Math.floor(i / SIGN_COLS) * H; g.save(); g.translate(x, y); g.beginPath(); g.rect(0, 0, W, H); g.clip();
-    paintBoard(g, W, H, a, b, bg, ink, st, i);
-    g.restore();
-    // wear
-    g.globalAlpha = .10; for (let k = 0; k < 26; k++) { g.fillStyle = pick(['#000', '#6b4a2a', '#fff']); g.fillRect(x + rnd() * W, y + rnd() * H, rnd() * 90, 1 + rnd() * 3); } g.globalAlpha = 1;
-    f.globalAlpha = st === 2 ? 1 : st === 1 ? 0.28 : ink === '#fff' ? 0.62 : 0.45; if (signLit(i)) f.drawImage(c, x, y, W, H, x / 2, y / 2, W / 2, H / 2);
-  });
-  return { map: tex(c), emissive: tex(e) };
+export class StockBuf extends SignBuf {
+  look(u: number, v: number) { const [, , , bg, ink, st] = SIGNS[Math.min(SIGNS.length - 1, Math.floor(u * SIGN_COLS) + SIGN_COLS * Math.floor((1 - v) * SIGN_ROWS))], i = Math.floor(u * SIGN_COLS) + SIGN_COLS * Math.floor((1 - v) * SIGN_ROWS); return { bg: hex(bg), ink: hex(ink), st, lit: !signLit(i) ? 0 : st === NEON ? 1.2 : st === PAINTED ? 0.45 : 0.9 }; }
 }
 
 const BANNERS: [string, string, string, string, string][] = [
