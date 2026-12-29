@@ -36,7 +36,7 @@ export class Moments {
   }
   clear() { this.wait = null; }
   private play(k: Moment) {
-    const { g } = this, m = MOMENTS[k], ids = m.ids.filter((i) => !(g.set.beep && CLIPS[i]?.x)), id = [...ids].sort((a, b) => (this.seen[a] ?? -1e9) - (this.seen[b] ?? -1e9) || Math.random() - 0.5)[0]; this.done[k] = g.e.time; void g.meme(id, false, true);
+    const { g } = this, m = MOMENTS[k], ids = m.ids.filter((i) => !(g.set.clean && CLIPS[i]?.x)), id = [...ids].sort((a, b) => (this.seen[a] ?? -1e9) - (this.seen[b] ?? -1e9) || Math.random() - 0.5)[0]; this.done[k] = g.e.time; void g.meme(id, false, true);
   }
   update(dt: number) {
     const { g } = this, t = g.e.time, w = this.wait;
