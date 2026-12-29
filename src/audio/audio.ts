@@ -1,4 +1,4 @@
-/** All sound is made here with WebAudio. The only recording is the dog. */
+/** All sound is made here with WebAudio, apart from the dog and what people shout. */
 type Mode = 'none' | 'night' | 'day' | 'chase' | 'love' | 'party' | 'title' | 'exam' | 'dance';
 const N = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
 export class Audio {
@@ -55,6 +55,16 @@ export class Audio {
   horn(g = 0.1, f = 430) { if (!this.c) return; const t = this.c.currentTime; for (const q of [f, f * 1.26]) { this.tone(q, t, 0.28, g, 'square', this.fx, 0.2); } } /** A street dog, from a recording of a real one (see CREDITS.md): eight barks of 0.45 seconds in one file. `size` 0.8 is a big dog, 1.3 a small one. */
   private dog?: AudioBuffer; private async loadDog() { try { this.dog = await this.c.decodeAudioData(await (await fetch('snd/dog.wav')).arrayBuffer()); } catch { /* no barking then */ } }
   bark(g = 0.3, size = 1, n = 2 + Math.floor(Math.random() * 3)) { const c = this.c; if (!c || !this.dog) return; let t = c.currentTime + 0.01; for (let i = 0; i < n; i++) { const s = c.createBufferSource(), a = c.createGain(), f = c.createBiquadFilter(), r = 0.86 * size * (0.96 + Math.random() * 0.08); s.buffer = this.dog; s.playbackRate.value = r; a.gain.value = Math.min(1, g * 2.2) * (0.8 + Math.random() * 0.2); /* far away it sounds dull */ f.type = 'lowpass'; f.frequency.value = Math.min(9000, 1500 + g * 26000); s.connect(f).connect(a).connect(this.fx); s.start(t, Math.floor(Math.random() * 8) * 0.45, 0.44); t += 0.3 / r + 0.06 + Math.random() * (i % 2 ? 0.45 : 0.14); } } moo() { if (!this.c) return; const t = this.c.currentTime; this.tone(155, t, 1.3, 0.16, 'sawtooth', this.pf(), 0.4, 118); }
+  /** What people shout, by file name. The files are fetched once and kept, they are small. */
+  private said = new Map<string, Promise<ArrayBuffer>>();
+  private line(id: string) { let p = this.said.get(id); if (!p) { p = fetch(`snd/say/${id}.mp3`).then((r) => { if (!r.ok) throw new Error(id); return r.arrayBuffer(); }); p.catch(() => this.said.delete(id)); this.said.set(id, p); } return p; }
+  /** Fetches the lines ahead, one after another, so that none comes late. */
+  async warm(ids: string[]) { for (const id of ids) try { await this.line(id); } catch { return; } }
+  /** Plays a line at loudness `g`, from `d` metres away, `pan` to the left or right. Resolves when it is over. */
+  async say(id: string, g: number, d: number, pan: number, rate = 1) {
+    const c = this.c; if (!c || !this.voice) return; const t0 = c.currentTime; try { const b = await c.decodeAudioData((await this.line(id)).slice(0)); if (c.currentTime - t0 > 0.7) return;
+      const s = c.createBufferSource(), a = c.createGain(), f = c.createBiquadFilter(), p = c.createStereoPanner(), r = c.createGain(); s.buffer = b; s.playbackRate.value = rate; a.gain.value = Math.min(1.2, g * 1.25) * this.voice; f.type = 'lowpass'; f.frequency.value = Math.max(1400, 12000 / (1 + d / 9)); p.pan.value = pan; r.gain.value = Math.min(0.35, d / 60); s.connect(f).connect(a).connect(p).connect(this.m); a.connect(r).connect(this.rv); s.start(); await new Promise((ok) => setTimeout(ok, (b.duration / rate) * 1000)); } catch { /* the bubble is still there */ }
+  }
   /** wordless voices, one pitch per person */
   private pitch: Record<string, number> = {}; blip(who: string) { if (!this.c || !who || !this.voice) return; const p = (this.pitch[who] ??= who === 'Ira' ? 330 : who === 'Arpit' ? 150 : who === 'Warden Tomar' ? 105 : 120 + ((who.length * 37) % 90)); const t = this.c.currentTime, f = p * (0.88 + Math.random() * 0.3), c = this.c, o = c.createOscillator(), a = c.createGain(), b = c.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f, t); o.frequency.linearRampToValueAtTime(f * 0.9, t + 0.06); b.type = 'bandpass'; b.frequency.value = [500, 800, 1150, 1700][Math.floor(Math.random() * 4)]; b.Q.value = 3; a.gain.setValueAtTime(0.13, t); a.gain.exponentialRampToValueAtTime(0.001, t + 0.075); o.connect(b).connect(a).connect(this.fx); o.start(t); o.stop(t + 0.08); }
 }

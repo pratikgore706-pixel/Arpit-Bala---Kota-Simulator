@@ -33,7 +33,7 @@ export class Chaser {
   private set(d: Doing) { this.doing = d; this.at = 0; if (d !== 'foot' && d !== 'ride') this.grab = 0; }
   private sit() { this.ch.hold = { w: 1, hip: V(0, 0.9, -0.42), lean: 0.12, fl: V(0.12, 0.47, 0.2), fr: V(-0.12, 0.47, 0.18), l: V(0.35, 1.05, 0.33), r: V(-0.35, 1.05, 0.33) }; this.act = 'idle'; this.stick.visible = false; }
   private stand() { this.ch.hold = { w: 0 }; this.stick.visible = true; }
-  private say(t: string[]) { this.game.shout({ pos: this.p }, pick(t)); }
+  private say(t: string[]) { this.game.shout({ pos: this.p }, t); }
 
   /** Hit by the player, a bomb or a jet of water. */
   hit(vx: number, vz: number, secs: number) {
