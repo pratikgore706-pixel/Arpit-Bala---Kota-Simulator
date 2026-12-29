@@ -22,6 +22,8 @@ export class Fight {
   /** People can be hit at all: outside, on foot, nobody talking. */
   get may() { const { g } = this, P = g.P; return !P.veh && !P.ch.rag && !P.frozen && !g.busy && !g.place; }
   clear() { for (const f of [...this.foes]) this.drop(f, false); this.blow = null; this.next = false; this.guard = false; this.release(); this.hp = 100; }
+  /** Somebody has hold of him: no blows and no cover. */
+  hold() { this.blow = null; this.next = false; this.guard = false; this.release(); }
   /** Takes the pose back, unless something else has set one since. */
   private release() { const P = this.g.P; if (this.mine && P.override === this.mine) P.override = null; this.mine = null; P.snap = 9; P.heavy = 1; P.aim = null; }
   private pose(a: string, snap = 26) { const P = this.g.P; if (P.override && P.override !== this.mine) return false; this.mine = P.override = a; P.snap = snap; if (P.ch.act === a) P.ch.a = 0; return true; }

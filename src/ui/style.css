@@ -123,3 +123,6 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;pointe
 @media (max-height:480px){.arms{flex-direction:row;gap:26px;--d:min(24vw,30vh)}.arms .row{flex-direction:column}#title nav{max-height:52vh}#title nav button{padding:.16em 1em .1em 16px;font-size:19px}}
 @media (pointer:coarse){#tab{top:calc(56px + var(--st,0px));transform:translateX(-50%) scale(.86);transform-origin:50% 0}:root:is(.war,.armed) #bill{display:none}:root:is(.war,.armed) #tbtn button:nth-child(5){visibility:hidden}}
 @media (pointer:coarse) and (orientation:portrait){#tab{top:262px}#war{bottom:calc(250px + env(safe-area-inset-bottom,0px))}}
+#cop{position:absolute;left:50%;bottom:62px;transform:translateX(-50%);width:270px;text-align:center;font:700 19px/1 var(--cond);color:#fff;text-shadow:0 1px 4px #000,0 0 2px #000}#cop div{height:9px;margin-top:6px;background:#06070ab8;border-radius:2px;padding:2px;box-sizing:border-box}#cop i{display:block;height:100%;background:#e8e2d2;transform-origin:0 50%}#cop.bad{color:#ff6a5e}#cop.bad i{background:#ff3b2f}#cop.good{color:#8fe388}#cop.good i{background:#46c24a}:root:has(#title,.panel,#card) #cop{visibility:hidden}
+@media (max-width:760px),(max-height:560px){#cop{width:180px;bottom:38px;font-size:16px}}
+@media (pointer:coarse) and (orientation:portrait){#cop{bottom:calc(278px + env(safe-area-inset-bottom,0px))}}

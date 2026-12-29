@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { h } from '../ui/ui';
 import { SHAPES } from '../world/arms';
 import { dress } from '../char/character';
-import { Chaser, type Game } from './game';
+import type { Game } from './game';
+import { Chaser, hidden } from './police';
 import type { Npc } from './people';
 import { KINDS, type Item } from './physics';
 import { SPEC } from './ride';
@@ -171,7 +172,7 @@ export class Arsenal {
     if (this.w && (g.fight.withIra || g.place)) this.equip(null); if (this.on && (g.fight.withIra || g.place || !g.free)) { void this.stop(); return; } this.carry(dt); if (!this.on) return;
     this.streakT -= dt; if (this.streakT <= 0) this.streak = 0; this.paint();
     // police: as many as the stars say, but never more than the computer can draw
-    this.copT -= dt; if (this.stars && this.copT <= 0 && g.cops.length < Math.min(this.stars, this.lite ? 2 : 3)) { this.copT = 7; const p = g.spotAt(36, P.yaw + Math.PI + (R() - 0.5) * 2); g.cops.push(new Chaser(g, 'warden', p, (P.veh && SPEC[P.veh.kind].box ? 14 : 9.5) + this.stars * 0.7, () => { const c = Math.min(g.s.cash, 300 * this.stars); g.gain({ cash: -c, izzat: -4 }); void this.stop(true); }, 40, () => { if (!g.cops.length && this.stars) { this.stars--; this.heat = this.stars ? STARS[this.stars - 1] : 0; this.copT = 12; g.ui.toast('Police ko chakma de diya!', 'good'); } })); }
+    this.copT -= dt; if (this.stars && this.copT <= 0 && g.cops.length < Math.min(this.stars, this.lite ? 2 : 3)) { this.copT = 7; const p = hidden(g, 38); g.cops.push(new Chaser(g, 'warden', p, (P.veh && SPEC[P.veh.kind].box ? 14 : 9.5) + this.stars * 0.7, () => { const c = Math.min(g.s.cash, 300 * this.stars); g.gain({ cash: -c, izzat: -4 }); void this.stop(true); }, 40, () => { if (!g.cops.length && this.stars) { this.stars--; this.heat = this.stars ? STARS[this.stars - 1] : 0; this.copT = 12; g.ui.toast('Police ko chakma de diya!', 'good'); } })); }
     // the street never runs empty
     if ((this.moreT -= dt) < 0) { this.moreT = 1.6; let n = 0; for (const i of g.ph.items) if (!i.hit && Math.hypot(i.p.x - P.pos.x, i.p.z - P.pos.z) < 45) n++; if (n < (this.lite ? 16 : 34) && !this.holy(P.pos)) this.pile(); }
   }
