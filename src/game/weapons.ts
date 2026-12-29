@@ -51,7 +51,7 @@ export class Arsenal {
   }
   /** Ends it and shows the bill. */
   async stop(caught = false) {
-    if (!this.on) return; const { g } = this, s = Math.round(this.score), old = g.s.best.mode ?? 0, st = this.stars; this.end(); if (s > old) g.s.best.mode = s; g.save(); g.a.play(g.e.sky.night > 0.5 ? 'night' : 'day'); g.ui.todo('Khula Kota', g.input.touch ? '' : '[[arms]]: phir se Tabahi · [[phone]]: phone'); if (s < 1000 && !caught) return; if (caught) g.react('busted');
+    if (!this.on) return; const { g } = this, s = Math.round(this.score), old = g.s.best.mode ?? 0, st = this.stars; this.end(); if (s > old) g.s.best.mode = s; g.save(); g.a.play(g.e.sky.night > 0.5 ? 'night' : 'day'); g.rest(); if (s < 1000 && !caught) return; if (caught) g.react('busted');
     g.busy = true; try { await g.ui.card(caught ? 'POLICE NE PAKAD LIYA' : 'TABAHI MODE', '₹' + s.toLocaleString('en-IN'), s > old ? 'Naya record! Bill papa ke naam par.' : `Record ₹${old.toLocaleString('en-IN')} hai.`, [`Sabse lamba combo: x${this.top}`, `Police level: ${st} / 5`, this.rank ? `Naam: ${RANKS[this.rank - 1][1]}` : 'Naam: abhi koi nahi jaanta', 'Raat ko Nagar Nigam sab theek kar dega'], 'Theek hai', caught); } finally { g.busy = false; }
   }
   private end() { const { g } = this; this.on = false; this.equip(null); g.tabahi = null; g.noMeme = false; g.wild = 0; for (const c of [...g.cops]) c.remove(); g.cops = []; this.hud.classList.add('hide'); }

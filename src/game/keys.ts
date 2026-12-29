@@ -35,8 +35,10 @@ export const PAD_WAR: Record<number, string> = { 5: 'hit', 6: 'guard', 13: 'arms
 const XB = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'L3', 'R3', 'D↑', 'D↓', 'D←', 'D→'], PS = ['✕', '○', '□', '△', 'L1', 'R1', 'L2', 'R2', 'Share', 'Options', 'L3', 'R3', 'D↑', 'D↓', 'D←', 'D→'];
 export const gamepad = (): Gamepad | null => { try { for (const p of navigator.getGamepads?.() ?? []) if (p?.connected && p.buttons.length > 9) return p; } catch { /* not allowed here */ } return null; };
 export const padNames = () => (/054c|sony|dualsense|dualshock|wireless controller/i.test(gamepad()?.id ?? '') ? PS : XB);
-export const last = { pad: false, /** a menu took the last press; the game waits until the buttons are up */ hold: false };
+export const last = { pad: false, /** fingers on the screen instead of keys */ touch: false, /** a menu took the last press; the game waits until the buttons are up */ hold: false };
+/** What the buttons on a touch screen are called. */
+const TOUCH: Record<string, string> = { move: 'Baayi stick', up: 'Stick upar', dn: 'Stick neeche', lt: 'Stick baayein', rt: 'Stick daayein', use: 'E', ride: 'GAADI', kick: 'LAAT', run: 'BHAAG', jump: 'BRAKE', horn: 'HORN', sutta: 'SUTTA', sneak: 'JHUK', hit: 'MAARO', guard: 'ROKO', arms: 'HATHIYAAR', phone: 'PHONE', reel: 'REEL', emote: 'MEME', auto: 'AUTO', bomb: 'BOMB', map: 'Gol naksha', photo: 'PHONE mein Photo', pause: 'II' };
 /** The name of the key or button for an action, for texts on the screen. */
-export const label = (id: string): string => { if (id === 'move') return last.pad ? 'Left stick' : ['up', 'lt', 'dn', 'rt'].map(label).join(' '); if (last.pad) { const w = Object.entries(PAD_WAR).find((q) => q[1] === id), i = w ? +w[0] : PAD.indexOf(id); if (i >= 0) return padNames()[i]; } if (id === 'pause') return 'Esc'; return codeName(codes(id)[0]); };
+export const label = (id: string): string => { if (last.touch && !last.pad && TOUCH[id]) return TOUCH[id]; if (id === 'move') return last.pad ? 'Left stick' : ['up', 'lt', 'dn', 'rt'].map(label).join(' '); if (last.pad) { const w = Object.entries(PAD_WAR).find((q) => q[1] === id), i = w ? +w[0] : PAD.indexOf(id); if (i >= 0) return padNames()[i]; } if (id === 'pause') return 'Esc'; return codeName(codes(id)[0]); };
 /** Puts the current key names into a text: "[[use]] dabao" becomes "E dabao". */
 export const K = (s: string) => (s.includes('[[') ? s.replace(/\[\[(\w+)\]\]/g, (_, id: string) => label(id)) : s);
