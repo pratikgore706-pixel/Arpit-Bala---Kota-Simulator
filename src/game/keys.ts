@@ -3,7 +3,7 @@ export type Act = { id: string; t: string; d: string[]; group: string };
 const A = (group: string, l: [string, string, ...string[]][]): Act[] => l.map(([id, t, ...d]) => ({ id, t, d, group }));
 export const ACTS: Act[] = [
   ...A('Chalna', [['up', 'Aage / race', 'KeyW'], ['dn', 'Peeche', 'KeyS'], ['lt', 'Baayein', 'KeyA'], ['rt', 'Daayein', 'KeyD'], ['run', 'Bhaago / tez gaadi', 'ShiftLeft', 'ShiftRight'], ['jump', 'Brake / minigame', 'Space'], ['sneak', 'Jhuko', 'KeyC']]),
-  ...A('Kaam', [['use', 'Baat karo, uthao, andar jao', 'KeyE'], ['ride', 'Gaadi lo ya chhodo', 'KeyF'], ['sutta', 'Sutta', 'KeyQ'], ['kick', 'Laat', 'KeyX'], ['hit', 'Maaro / hathiyaar chalao (ya left click)', 'KeyJ'], ['guard', 'Roko (dabaye rakho)', 'KeyV'], ['arms', 'Hathiyaar chuno', 'KeyZ'], ['bomb', 'Sutli bomb', 'KeyB'], ['emote', 'Meme maaro', 'KeyG'], ['horn', 'Horn', 'KeyH'], ['auto', 'Auto-drive', 'KeyT']]),
+  ...A('Kaam', [['use', 'Baat karo, uthao, andar jao', 'KeyE'], ['ride', 'Gaadi lo ya chhodo', 'KeyF'], ['sutta', 'Sutta', 'KeyQ'], ['kick', 'Laat', 'KeyX'], ['hit', 'Maaro / hathiyaar chalao (ya left click)', 'KeyJ'], ['guard', 'Roko (dabaye rakho)', 'KeyV'], ['arms', 'Hathiyaar chuno', 'KeyZ'], ['bomb', 'Sutli bomb', 'KeyB'], ['emote', 'Meme maaro', 'KeyG'], ['memes', 'Memes band / chalu', 'KeyK'], ['horn', 'Horn', 'KeyH'], ['auto', 'Auto-drive', 'KeyT']]),
   ...A('Phone aur screen', [['phone', 'Phone, Ira ko call', 'KeyP', 'Tab'], ['map', 'Naksha', 'KeyM'], ['reel', 'Reel', 'KeyR'], ['photo', 'Photo mode', 'KeyN'], ['full', 'Poori screen', 'KeyL'], ['fps', 'FPS dikhao', 'KeyO']]),
 ];
 /** Weapons 5 to 10, on number keys that nothing else uses. */
