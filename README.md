@@ -8,6 +8,10 @@ A free, fan-made 18+ parody game about one year as a Kota student. Not affiliate
 
 Cloudflare: build command `npm run build`, output directory `dist`.
 
+## Live players
+
+`/live` on the site shows how many people are playing now, today and in total. The game opens one WebSocket after the menu (`src/game/count.ts`, only in the built game), and `worker/index.js` counts the open ones in a Durable Object. It keeps numbers only, no ids. The game's files don't pass through the worker. To try it: `npm run build`, then `npx wrangler dev`.
+
 ## The map
 
 `tools/get_heights.py` then `tools/build_city.py` make `public/data/city.json` from public map data. Only the areas where students live and study are built, plus the real streets that join them. Roads, bridges, flyover positions, the canal and house outlines are real; flyover height, colours, most colours and temple designs are not in the data and were made for the game. Coaching names are changed on purpose. The underpass at Gobariya Bawdi is drawn at ground level. Swastik Park and the ice cream corner next to it were placed from a local's memory; the map data only shows an empty block there.

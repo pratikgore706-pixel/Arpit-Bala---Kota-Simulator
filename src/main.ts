@@ -18,6 +18,7 @@ import { startAuto } from './game/auto';
 import { MEMES } from './game/meme';
 import { fresh, load, saveSettings, wipe } from './game/state';
 import { h } from './ui/ui';
+import { countMe } from './game/count';
 
 const test = new URLSearchParams(location.search).has('test'), over = () => document.getElementById('over')!;
 /** A plain page for the few cases where the game can't run at all. */
@@ -52,6 +53,7 @@ function fpsKey() { addEventListener('keydown', (e) => { const k = act(e.code), 
   const put = async (x: number, z: number, yaw: number) => { g.P.teleport(x, z, yaw); await g.stream(x, z, 100); };
   try {
     const go = (s: typeof g.s) => { g.s = s; g.started = true; };
+    countMe();
     if (k === 'cont') { go(load()!); await put(g.home.x, g.home.z, Math.atan2(g.homeDoor.nx, g.homeDoor.nz)); if (g.s.level < 8) { void g.ui.fade(false); await campaign(g); } }
     else if (k.startsWith('ch:')) { go(load() ?? fresh()); g.s.flags.top = Math.max(g.s.flags.top ?? 0, g.s.level); g.s.level = +k.slice(3); g.s.task = 0; again(g.s); await put(g.home.x, g.home.z, 0); await campaign(g); }
     else if (k === 'new') { const old = load(), ends = { ...Object.fromEntries(Object.entries(old?.flags ?? {}).filter(([q]) => q.startsWith('end_'))), top: Math.max(old?.flags.top ?? 0, old?.level ?? 0) }; wipe(); g.chat.reset(); go(fresh()); Object.assign(g.s.flags, ends); await coldOpen(g); await campaign(g); }

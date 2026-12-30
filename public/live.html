@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Live players | Kota Simulator</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b0a12">
+<style>
+@font-face{font-family:"Rozha One";src:url(/fonts/rozha-one-latin-400-normal.woff2);font-display:swap}
+*{box-sizing:border-box;margin:0}body{background:#0b0a12;color:#f6ecd6;font:17px/1.5 system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:36px 20px 56px}h1{font:400 30px/1.15 "Rozha One",serif;color:#ffc93c}h2{font-size:17px;margin:36px 0 10px}
+.big{font-size:clamp(84px,24vw,150px);line-height:1;font-weight:700;margin:26px 0 4px}.sub{color:#c9bfa9}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:18px;margin-top:30px;border-top:1px solid #2c2839;padding-top:20px}.row b{display:block;font-size:30px;line-height:1.2}
+.plot{position:relative;display:flex;align-items:flex-end;gap:2px;height:130px;border-bottom:1px solid #4a4558}.plot button{all:unset;flex:1;height:100%;display:flex;align-items:flex-end;justify-content:center}
+.plot i{display:block;width:100%;max-width:24px;background:#d99a1c;border-radius:4px 4px 0 0}.plot button:hover i,.plot button:focus-visible i{background:#ffc93c}.plot button:focus-visible{outline:2px solid #fff3cf}
+.ax{display:flex;justify-content:space-between;font-size:14px;color:#c9bfa9;margin-top:6px}.say{min-height:1.5em;font-size:15px;color:#c9bfa9;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body><main>
+<h1>Kota Simulator: live players</h1>
+<p class="big" id="now">–</p><p id="what">playing right now</p><p class="sub" id="state" role="status">Connecting…</p>
+<div class="row"><p><b id="today">–</b><span class="sub">players today</span></p><p><b id="total">–</b><span class="sub">players in total</span></p><p><b id="peak">–</b><span class="sub">most at one time</span></p></div>
+<h2>Most players at one time, each hour</h2><p class="say" id="hs"></p><div class="plot" id="hours"></div><p class="ax"><span>24 hours ago</span><span>now</span></p>
+<h2>Players each day</h2><p class="say" id="ds"></p><div class="plot" id="days"></div><p class="ax"><span>14 days ago</span><span>today</span></p>
+<p class="sub" style="margin-top:32px;font-size:15px">Someone counts as playing once they start from the menu, and stops counting when they close or leave the tab. Players are counted by browser, so one person on a phone and a laptop counts as two. Times are Indian time.</p>
+</main>
+<script>
+const $ = (i) => document.getElementById(i), num = (n) => n.toLocaleString('en-IN'), at = (ms, o) => new Date(ms).toLocaleString('en-IN', { timeZone: 'UTC', ...o });
+function bars(box, say, list) {
+  const top = Math.max(1, ...list.map((x) => x.v)), best = list.reduce((a, b) => (b.v > a.v ? b : a)), rest = best.v ? `Highest: ${num(best.v)}, ${best.name}` : 'Nobody yet';
+  const had = [...box.children].indexOf(document.activeElement); box.replaceChildren(...list.map((x) => { const b = document.createElement('button'), i = document.createElement('i'); i.style.height = x.v ? Math.max(3, (x.v / top) * 100) + '%' : '0'; b.append(i); b.setAttribute('aria-label', `${x.name}: ${num(x.v)}`); b.onmouseenter = b.onfocus = b.onclick = () => (say.textContent = `${x.name}: ${num(x.v)}`); b.onmouseleave = b.onblur = () => (say.textContent = rest); return b; }));
+  say.textContent = rest; if (had >= 0) box.children[had].focus();
+}
+function show(m) {
+  const H = new Map(m.hours.map((x) => [x.h, x.peak])), D = new Map(m.days.map((x) => [x.d, x.players]));
+  $('now').textContent = num(m.now); $('what').textContent = (m.now === 1 ? 'person' : 'people') + ' playing right now'; document.title = `${num(m.now)} playing | Kota Simulator`; $('today').textContent = num(D.get(m.d) ?? 0); $('total').textContent = num(m.total); $('peak').textContent = num(m.peak);
+  bars($('hours'), $('hs'), Array.from({ length: 24 }, (_, i) => { const h = m.h - 23 + i; return { v: H.get(h) ?? 0, name: at(h * 36e5, { day: 'numeric', month: 'short', hour: 'numeric' }) }; }));
+  bars($('days'), $('ds'), Array.from({ length: 14 }, (_, i) => { const d = m.d - 13 + i; return { v: D.get(d) ?? 0, name: at(d * 864e5, { weekday: 'short', day: 'numeric', month: 'short' }) }; }));
+  $('state').textContent = m.since == null ? 'Live. Counting has started.' : 'Live. Counting since ' + at(m.since * 864e5, { day: 'numeric', month: 'long', year: 'numeric' }) + '.';
+}
+let tries = 0; (function open() {
+  const s = new WebSocket(location.origin.replace(/^http/, 'ws') + '/api/live'); let t; s.onopen = () => { tries = 0; t = setInterval(() => s.send('a'), 6e4); }; s.onmessage = (e) => { if (e.data !== 'b') show(JSON.parse(e.data)); };
+  s.onclose = () => { clearInterval(t); $('state').textContent = 'Not connected. Trying again…'; setTimeout(open, Math.min(6e4, 3000 * 2 ** tries++)); };
+})();
+</script>
+</body>
+</html>
