@@ -42,7 +42,7 @@ export class Fight {
     this.step = this.since < 0.75 ? (this.step + 1) % 3 : 0; this.strike({ ...FISTS[this.step], reach: 1.45, arc: 0.35, w: null });
   }
   private strike(b: Omit<Blow, 't' | 'done'>) {
-    const { g } = this, P = g.P; if (this.blow || P.ch.rag || g.place?.room) return; if (g.arms.holy(P.pos) && b.act !== 'kick') { g.ui.toast('Mandir ke saamne nahi, bhai.', 'bad'); return; }
+    const { g } = this, P = g.P; if (this.blow || P.ch.rag || (g.place?.room && !g.holy())) return; if (g.sacred('Mandir ke saamne maar peet nahi 🙏')) return;
     if (!this.pose(b.act)) return; this.blow = { ...b, t: 0, done: false }; P.heavy = b.act === 'slam' ? 0.1 : 0.35; g.a.fxs('whoosh', b.w ? 0.9 : 0.5);
     // turns to whoever is meant: the closest one in front
     const n = this.target(b.reach + 1.4), y = P.speed > 0.4 ? P.yaw : this.foes.length || b.w ? P.camYaw + Math.PI : P.yaw; P.aim = n ? Math.atan2(n.x - P.pos.x, n.z - P.pos.z) : y; if (n) { const d = Math.hypot(n.x - P.pos.x, n.z - P.pos.z), l = Math.max(0, Math.min(5, (d - b.reach * 0.62) * 7)); P.vel.x += ((n.x - P.pos.x) / (d || 1)) * l; P.vel.z += ((n.z - P.pos.z) / (d || 1)) * l; }
@@ -80,7 +80,7 @@ export class Fight {
   pow(p: THREE.Vector3, t: string, big = false) { const { g } = this, e = h(`<div class="pow${big ? ' xl' : ''}"></div>`); e.textContent = t; const v = p.clone().setY(p.y + 1.55 + Math.random() * 0.2).project(g.e.cam); if (v.z > 1 || this.g.ui.$.mini.querySelectorAll('.pow').length > 5) return; e.style.left = ((v.x + 1) / 2) * 100 + '%'; e.style.top = ((1 - v.y) / 2) * 100 + '%'; e.style.setProperty('--r', (Math.random() - 0.5) * 26 + 'deg'); g.ui.$.mini.append(e); setTimeout(() => e.remove(), 620); }
   /** Somebody is hit. False if it did not count. */
   hurt(n: Npc, dmg: number, vx: number, vz: number, down: boolean, w: Weapon | null = null) {
-    const { g } = this, P = g.P; if (n.ch.rag) return false; const f0 = this.foes.find((f) => f.n === n);
+    const { g } = this, P = g.P; if (n.ch.rag || g.arms.holy(n.pos)) return false; const f0 = this.foes.find((f) => f.n === n);
     // she sees it coming every single time
     if (n.model === 'girl1_lo') { const d = n.pos.distanceTo(P.pos); if (d < 2.6 && !w && this.hurtT > 0.8) { n.lead = null; n.goal = null; n.mood = 1.6; n.do('point', P.pos); g.a.fxs('slap'); this.pow(P.pos, 'CHATAAK!', true); g.shout(n, ['Haath toh laga ke dikha!', 'Karate, brown belt.', 'Aur ek chahiye?']); this.take(14, n.pos, true); g.react('slapped'); } else if (n.mood <= 0) g.people.scare(n, P.pos); return false; }
     // they can cover up too, and a light punch does not always stop a swing

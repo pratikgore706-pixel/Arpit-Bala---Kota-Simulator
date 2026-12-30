@@ -38,16 +38,16 @@ export class Arsenal {
   constructor(private g: Game) {
     this.hud = h('<div id="tab" class="hide"><b></b><span class="st"></span><small></small></div>'); this.dot = h('<div id="aim" class="hide"></div>'); g.ui.$.hud.append(this.hud, this.dot); for (const b of g.e.city.blds) if (b.kind === 'temple') this.temples.push({ x: b.cx, z: b.cz, r: (b.r ?? 10) + 13 });
     const e = g.e; this.marks = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: soot(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, opacity: 0.8, color: 0x070605 }), 36); this.marks.count = 0; this.marks.frustumCulled = false; this.marks.renderOrder = 2; this.bits = new THREE.InstancedMesh(new THREE.BoxGeometry(0.13, 0.09, 0.1), e.city.mats.prop, 70); this.bits.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(72).fill(1), 3)); this.bits.setColorAt(0, new THREE.Color(1, 1, 1)); this.bits.count = 0; this.bits.frustumCulled = false; this.bits.castShadow = true; e.scene.add(this.marks, this.bits);
-    g.ph.quiet = (p) => { if (!this.holy(p)) return false; g.smoke.puff(p.clone(), V(0, 0.8, 0), 0.4, 1.2, 0.5); g.ui.toast('Phuss... Mandir ke paas pataakhe nahi phatte.', '', 2200); return true; };
+    g.people.holy = (p) => this.holy(p); g.ph.quiet = (p) => { if (!this.holy(p)) return false; g.smoke.puff(p.clone(), V(0, 0.8, 0), 0.4, 1.2, 0.5); g.ui.toast('Phuss... Mandir ke paas pataakhe nahi phatte.', '', 2200); return true; };
   }
   /** Temples and their surroundings are left in peace. */
-  holy(p: { x: number; z: number }) { return this.temples.some((t) => Math.hypot(t.x - p.x, t.z - p.z) < t.r); }
+  holy(p: { x: number; z: number }) { const q = this.g.e.city.river?.sec.find((o) => p.x >= o.a && p.x <= o.b && (p.z - o.q) * o.side > -18 && (p.z - o.q) * o.side < 52 && /^(mata|vedic|balaji|nandi)$/.test(o.kind)); /* the temple ghats of the riverfront */ return !!q || this.temples.some((t) => Math.hypot(t.x - p.x, t.z - p.z) < t.r); }
   get aiming() { return this.shootT > 0; }
   private get lite() { return this.g.e.quality === 'lite' || this.g.e.quality === 'low'; }
 
   // ---------- the mode
   start() {
-    const { g } = this; if (this.on) return true; if (!g.free || g.busy) { g.ui.toast('Pehle task khatam karo, phir tod phod', 'bad'); return false; } if (g.place) { g.ui.toast('Yahan nahi. Sheher mein chalo.', 'bad'); return false; } if (g.fight.withIra) { g.ui.toast('Ira: "Mere saamne ye sab nahi." Pehle use ghar chhodo.', 'bad', 3600); return false; }
+    const { g } = this; if (this.on) return true; if (g.sacred('Mandir ke paas Tabahi nahi 🙏')) return false; if (!g.free || g.busy) { g.ui.toast('Pehle task khatam karo, phir tod phod', 'bad'); return false; } if (g.place) { g.ui.toast('Yahan nahi. Sheher mein chalo.', 'bad'); return false; } if (g.fight.withIra) { g.ui.toast('Ira: "Mere saamne ye sab nahi." Pehle use ghar chhodo.', 'bad', 3600); return false; }
     this.on = true; this.score = this.heat = this.stars = this.streak = this.rank = 0; this.top = 0; count('mode'); g.tabahi = (c, i) => this.gotItem(c, i); g.noMeme = true; g.a.play('chase'); g.ui.todo('TABAHI MODE', g.input.touch ? 'HATHIYAAR: badlo ya band karo' : '[[arms]]: hathiyaar · left click / [[hit]]: maaro · 1 se 0: seedha chuno'); this.hud.classList.remove('hide'); this.paint(); if (!this.w) this.equip('rocket'); g.react('mode'); return true;
   }
   /** Ends it and shows the bill. */
@@ -161,7 +161,7 @@ export class Arsenal {
   }
   private wetCop = 0; private hot = new WeakMap<object, number>();
   /** A black burst mark. */
-  private stain(p: THREE.Vector3, n: THREE.Vector3, size: number) { const i = this.markN++ % 36, q = new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), n).multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), R() * 6.28)); this.marks.setMatrixAt(i, new THREE.Matrix4().compose(p, q, V(size, size, size))); this.marks.count = Math.min(36, this.markN); this.marks.instanceMatrix.needsUpdate = true; }
+  private stain(p: THREE.Vector3, n: THREE.Vector3, size: number) { if (this.holy(p)) return; const i = this.markN++ % 36, q = new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), n).multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), R() * 6.28)); this.marks.setMatrixAt(i, new THREE.Matrix4().compose(p, q, V(size, size, size))); this.marks.count = Math.min(36, this.markN); this.marks.instanceMatrix.needsUpdate = true; }
   /** A hit on a house: soot, bricks and glass. The house stays up. */
   private scar(p: THREE.Vector3, n: THREE.Vector3) { const { g } = this; this.stain(p.clone().addScaledVector(n, 0.05), n, 3.4); this.chips(p, this.lite ? 10 : 20, n); g.a.fxs('glass'); if (this.on) this.add(4500, p, 'Deewar'); }
   private chips(p: THREE.Vector3, n: number, d: THREE.Vector3) { for (let k = 0; k < n; k++) { if (this.bit.length > 69) this.bit.shift(); this.bit.push({ p: p.clone().addScaledVector(d, 0.2), v: V((R() - 0.5) * 5 + d.x * 5, 1.5 + R() * 4.5, (R() - 0.5) * 5 + d.z * 5), q: new THREE.Euler(R() * 6, R() * 6, 0), t: 7 + R() * 4 }); } }
