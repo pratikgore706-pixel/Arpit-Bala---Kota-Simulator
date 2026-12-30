@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Buf, free, handOver, hex, rng } from './geo';
 import { G, Painted, lit, thin } from '../gfx/shared';
-import { still } from '../gfx/beam';
+import { fixed, still } from '../gfx/beam';
 import type { City, Road } from './city';
 import { Crops } from './crops';
 import { heavy } from './heavy';
@@ -148,7 +148,7 @@ type Line = { p: number[]; east: boolean; real: boolean };
 const signC = (lines: [string, string, string?][], w: number, h: number) => { const cv = document.createElement('canvas'); cv.width = Math.round((512 * w) / h); cv.height = 512; const c = cv.getContext('2d')!, W = cv.width; c.fillStyle = GREEN; c.fillRect(0, 0, W, 512); c.strokeStyle = '#fff'; c.lineWidth = 12; c.beginPath(); c.roundRect(16, 16, W - 32, 480, 34); c.stroke(); const n = lines.length, H = 456 / n; lines.forEach(([hi, en, r], i) => { const y = 28 + H * i, sz = Math.min(H * 0.44, 150); c.textBaseline = 'middle'; c.fillStyle = '#fff'; c.textAlign = r ? 'left' : 'center'; const x = r ? 60 : W / 2, max = r ? W * 0.62 : W - 110; c.font = `700 ${sz}px ${BAL}`; c.fillText(hi, x, y + H * 0.33, max); c.font = `600 ${sz * 0.72}px ${EN}`; c.fillText(en, x, y + H * 0.76, max); if (r) { c.textAlign = 'right'; c.font = `700 ${sz * 1.25}px ${EN}`; c.fillText(r, W - 58, y + H * 0.54, W * 0.3); } if (i) { c.fillRect(44, y - 2, W - 88, 4); } }); const t = new Painted(thin(cv, 800)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
 
 export class Highway {
-  private g = new THREE.Group(); private yards: { f: Frame; r: number; make: (t: Yard) => Steps; far: THREE.Group; near: THREE.Group | null }[] = []; private arms: { o: THREE.Object3D; x: number; z: number; a: number; s: number }[] = []; private lines: Line[] = []; private wait = 0; private last = 0; private heavies: THREE.Object3D[] = []; private crops: Crops;
+  g = fixed(new THREE.Group()); /** not on the graphics card yet, see `Prep` */ later?: boolean; private yards: { f: Frame; r: number; make: (t: Yard) => Steps; far: THREE.Group; near: THREE.Group | null }[] = []; private arms: { o: THREE.Object3D; x: number; z: number; a: number; s: number }[] = []; private lines: Line[] = []; private wait = 0; private last = 0; private heavies: THREE.Object3D[] = []; private crops: Crops;
   tollZ: number;
   constructor(private c: City, d: HighwayData) {
     this.tollZ = d.toll[1]; c.root.add(this.g); for (const r of c.roads) if (r.cls === 2 && r.bare && !r.y) this.lines.push({ p: Array.from(r.p), east: r.p[r.p.length - 1] > r.p[1], real: true }); d.onward.forEach((p, i) => this.lines.push({ p, east: i % 2 === 1, real: false }));
@@ -215,7 +215,7 @@ export class Highway {
   private *near(y: Highway['yards'][number], g: THREE.Group): Steps { const t = new Yard(this.c, y.f, true, false); yield* y.make(t); yield; yield* group(this.c, t, g); }
   /** `ms` is the time it may spend on putting together the next place by the road. */
   update(x: number, z: number, range: number, ms = 4) {
-    this.g.visible = x < 2600; const now = G.time.value, dt = Math.min(0.1, Math.max(0, now - this.last)); this.last = now; if (x > 2600) return;
+    this.g.visible = x < 2600 && !this.later; const now = G.time.value, dt = Math.min(0.1, Math.max(0, now - this.last)); this.last = now; if (x > 2600) return;
     if (Math.hypot(x - this.arms[0].x, z - this.arms[0].z) < 200) for (const a of this.arms) { let go = Math.hypot(x - a.x, z - a.z) < 11 && Math.abs(x - a.x) < 3; if (!go) for (const c of this.c.traffic) if (Math.abs(c.pos.x - a.x) < 2 && Math.abs(c.pos.z - a.z) < 13) { go = true; break; } a.a += Math.max(-1.6 * dt, Math.min(2.6 * dt, (go ? 1.42 : 0) - a.a)); a.o.rotation.z = a.a; }
     this.crops.update(x, z, this.c.lite ? 0 : range > 240 ? 30 : range > 180 ? 24 : 18, range * 2.4); for (const o of this.heavies) o.visible = Math.hypot(o.position.x - x, o.position.z - z) < Math.max(160, range * 1.2);
     if (this.job) { const q = this.job, t0 = performance.now(); while (performance.now() - t0 < ms) if (q.it.next().done) { q.y.near = q.g; this.g.add(still(handOver(q.g))); q.y.far.visible = false; this.job = null; break; } return; }

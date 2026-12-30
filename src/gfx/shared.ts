@@ -10,8 +10,14 @@ export const letGo = (t: THREE.Texture) => { const c = t.image; if (c instanceof
 /** A picture that is painted once and then only needed on the graphics card. */
 export class Painted extends THREE.CanvasTexture { onUpdate = letGo; }
 
+/** Short pieces of work that can wait until the menu is open. */
+export const chores: (() => void)[] = [];
+
+/** Shows the first `n` of a crowd, and sends no more than those to the graphics card. */
+export function crowd(m: THREE.InstancedMesh, n: number) { m.count = n; if (n) for (const a of [m.instanceMatrix, m.instanceColor]) if (a) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; } }
+
 /** Uniforms every lit material shares. */
-export const G = { /** little memory: keep textures small */ small: false,
+export const G = { /** counts the pictures of the game */ frame: 0, /** little memory: keep textures small */ small: false,
   gridA: { value: null as THREE.Texture | null },
   gridB: { value: null as THREE.Texture | null },
   gridRect: { value: new THREE.Vector4(0, 0, 1, 1) }, // centre xz, size, 1 when any lamp is on

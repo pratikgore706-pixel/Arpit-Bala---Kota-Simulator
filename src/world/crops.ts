@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Buf, rng } from './geo';
-import { Painted, lit, thin } from '../gfx/shared';
+import { crowd, Painted, lit, thin } from '../gfx/shared';
 import type { City } from './city';
 
 /**
@@ -61,6 +61,6 @@ export class Crops {
   update(x: number, z: number, radius: number, sight: number) {
     this.g.visible = x < 2600; if (Math.hypot(x - this.lx, z - this.lz) < 2) return; this.lx = x; this.lz = z; for (const f of this.far) f.o.visible = Math.hypot(f.x - x, f.z - z) < sight + 230; const near = radius > 0 && (z < -1950 || z > 780); this.eye.value.set(x, z); this.open.value = near ? radius - 5 : -99;
     const n = Math.ceil(radius / S), cx = Math.floor(x / S), cz = Math.floor(z / S), cnt = [0, 0, 0, 0], col = new THREE.Color(), p = new THREE.Vector3(), sc = new THREE.Vector3(); if (near) for (let a = -n; a <= n; a++) for (let b = -n; b <= n; b++) { if (Math.hypot((cx + a + 0.5) * S - x, (cz + b + 0.5) * S - z) > radius + 1) continue; const l = this.cell(cx + a, cz + b); if (!l) continue; for (let i = 0; i < l.length; i += 7) { const t = l[i], M = this.im[t]; if (!M || cnt[t] >= MAX[t]) continue; this.q.setFromAxisAngle(this.up, l[i + 3]); M.setMatrixAt(cnt[t], this.m.compose(p.set(l[i + 1], 0.03, l[i + 2]), this.q, sc.set(l[i + 4], l[i + 5], 1))); M.setColorAt(cnt[t]++, col.setScalar(l[i + 6])); } }
-    this.im.forEach((M, t) => { if (!M) return; M.count = cnt[t]; M.instanceMatrix.needsUpdate = true; if (M.instanceColor) M.instanceColor.needsUpdate = true; });
+    this.im.forEach((M, t) => { if (M) crowd(M, cnt[t]); });
   }
 }

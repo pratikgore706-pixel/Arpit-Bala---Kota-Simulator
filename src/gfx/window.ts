@@ -72,7 +72,7 @@ const MAIN = /* glsl */ `
   vec3 V=normalize(vWP-cameraPosition); vec3 d=vec3(dot(V,T),V.y,max(-dot(V,N),.02)); float px=max(length(vec2(dFdx(pu.x),dFdy(pu.x))),length(vec2(dFdx(pu.y),dFdy(pu.y))))+1e-4; /* pixels on an edge ask for points just outside the pane, hence the clamp */
   vec3 tint=vColor.rgb; bool wall=full&&(W>2.3||H>2.6)||tint.b>tint.r*1.25; float s1=h1(sd*17.3+1.),s2=h1(sd*31.7+2.),s3=h1(sd*53.1+3.),s4=h1(sd*71.9+4.),s5=h1(sd*97.3+5.);
   float rec=(wall?.035:door?.09:.12)*(1.-smoothstep(.05,.2,px))+.002; vec3 plaster=vec3(.62,.59,.53);
-  vec3 L=vec3(dot(skD,T),skD.y,dot(skD,N));
+  vec3 L=vec3(dot(skD,T),skD.y,dot(skD,N)); /* which way the glass mirrors, and how much */ vec3 mr=vec3(0.,1.,0.),mw=vec3(0.);
   if(vWin.w>15.5){
 ${ROOM_MAIN}
   } else {
@@ -112,16 +112,16 @@ ${ROOM_MAIN}
       room=mix(vec3(.05,.055,.06),vec3(.004),uNight); if(on) room+=vec3(1.,.78,.5)*mix(.02,.55,uNight)*(.6+.4*p1.y/H); cv=kd>.5&&kd<1.5?.6*step(fract(p1.x*3.),.7):0.; cur=vec3(.4,.32,.26);
       #endif
       /* 5. the street in the pane. Every pane hangs a little crooked, which is what makes glass look like glass */
-      vec3 wob=T*((pid-.5)*.045+.0035*sin(p1.y*4.+pid*20.)+.002*sin(p1.x*7.+p1.y*3.))+vec3(0.,(h1(pid*5.)-.5)*.025+.003*sin(p1.x*5.+pid*9.),0.); vec3 GN=normalize(N+wob*(wall?.45:1.)); vec3 r=reflect(V,GN); float cs=clamp(dot(-V,GN),0.,1.); float f0=wall?.24:.075; float F=f0+(1.-f0)*pow(1.-cs,5.); vec3 mir=across(r,N,T,day)*(wall?mix(vec3(1.),tint*1.25,.75):vec3(1.));
+      vec3 wob=T*((pid-.5)*.045+.0035*sin(p1.y*4.+pid*20.)+.002*sin(p1.x*7.+p1.y*3.))+vec3(0.,(h1(pid*5.)-.5)*.025+.003*sin(p1.x*5.+pid*9.),0.); vec3 GN=normalize(N+wob*(wall?.45:1.)); vec3 r=reflect(V,GN); float cs=clamp(dot(-V,GN),0.,1.); float f0=wall?.24:.075; float F=f0+(1.-f0)*pow(1.-cs,5.); vec3 mt=wall?mix(vec3(1.),tint*1.25,.75):vec3(1.);
       vec3 gt=wall?tint*.32:vec3(.80,.86,.84); if(net){ gt*=.35; F*=.25; } float dirt=.012+.05*smoothstep(.35,.0,p1.y)*s2;
-      vec3 dif=mix(cur*.62*gt*cv,vec3(.55,.52,.46),dirt)*sunny; vec3 em=room*gt*(1.-cv)*(1.-F)+mir*F; if(on&&cv>.5) em+=cur*gt*(s5<.7?vec3(.95,.98,1.):vec3(1.,.78,.5))*mix(.03,1.25,uNight)*(.75+.35*p1.y/H);
+      vec3 dif=mix(cur*.62*gt*cv,vec3(.55,.52,.46),dirt)*sunny; vec3 em=room*gt*(1.-cv)*(1.-F); if(on&&cv>.5) em+=cur*gt*(s5<.7?vec3(.95,.98,1.):vec3(1.,.78,.5))*mix(.03,1.25,uNight)*(.75+.35*p1.y/H);
       if(net){ dif+=vec3(.035); }
-      float ff=max(fr,0.); diffuseColor.rgb=mix(dif,fc*sunny,ff); wEmit=em*(1.-ff); wGlass=(1.-ff)*(net?.2:1.)*uGloss; wRough=mix(.42,.08,wGlass);
-      if(gr>0.){ vec3 gc=s5<.4?vec3(.035,.03,.03):s5<.65?vec3(.62,.60,.55):s5<.8?vec3(.10,.16,.20):vec3(.20,.09,.05); diffuseColor.rgb=mix(diffuseColor.rgb,gc*sunny,gr); wEmit*=1.-gr; wGlass*=1.-gr; wRough=mix(wRough,.55,gr); }
-      wEmit=min(wEmit,vec3(6.));
+      float ff=max(fr,0.); diffuseColor.rgb=mix(dif,fc*sunny,ff); wEmit=em*(1.-ff); mr=r; mw=mt*F*(1.-ff); wGlass=(1.-ff)*(net?.2:1.)*uGloss; wRough=mix(.42,.08,wGlass);
+      if(gr>0.){ vec3 gc=s5<.4?vec3(.035,.03,.03):s5<.65?vec3(.62,.60,.55):s5<.8?vec3(.10,.16,.20):vec3(.20,.09,.05); diffuseColor.rgb=mix(diffuseColor.rgb,gc*sunny,gr); wEmit*=1.-gr; mw*=1.-gr; wGlass*=1.-gr; wRough=mix(wRough,.55,gr); }
     }
   }
   }
+  if(mw.x+mw.y+mw.z>0.) wEmit+=across(mr,N,T,day)*mw; wEmit=min(wEmit,vec3(6.));
 }
 `;
 /** The one material for every opening in the city. */

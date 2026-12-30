@@ -33,6 +33,8 @@ export class LightGrid {
     const I = new THREE.Matrix4(); for (let i = 0; i < MAXL; i++) this.mesh.setMatrixAt(i, I);
     G.gridA.value = this.rt.textures[0]; G.gridB.value = this.rt.textures[1];
   }
+  /** Has its shader made before the first lamp is lit. */
+  ask(r: THREE.WebGLRenderer) { const old = r.getRenderTarget(); r.setRenderTarget(this.rt); r.compile(this.scene, this.cam); r.setRenderTarget(old); }
   render(r: THREE.WebGLRenderer, lamps: Lamp[], x: number, z: number, night: number, t: number) {
     const px = this.size / this.rt.width; x = Math.round(x / px) * px; z = Math.round(z / px) * px;
     G.gridRect.value.set(x, z, this.size, 0);

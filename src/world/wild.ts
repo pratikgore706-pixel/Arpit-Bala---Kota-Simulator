@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Buf, rng } from './geo';
-import { patchAt } from '../gfx/shared';
+import { crowd, patchAt } from '../gfx/shared';
 import type { City } from './city';
 
 /** Dry winter grass and scrub on open ground. The earth shader greens in patches; the plants here stand in those same patches. */
@@ -38,6 +38,6 @@ export class Wild {
   update(x: number, z: number, radius: number) {
     if (Math.hypot(x - this.lx, z - this.lz) < 2) return; this.lx = x; this.lz = z; const n = Math.ceil(radius / S), cx = Math.floor(x / S), cz = Math.floor(z / S), M = this.mesh, col = new THREE.Color(), p = new THREE.Vector3(), sc = new THREE.Vector3(); let c = 0;
     for (let a = -n; a <= n && radius > 0; a++) for (let b = -n; b <= n; b++) { const l = this.cell(cx + a, cz + b); if (!l) continue; for (let i = 0; i < l.length && c < MAX; i += 6) { const d = Math.hypot(l[i] - x, l[i + 2] - z), k = Math.min(1, (radius - d) / (radius * 0.35)); if (k <= 0.05) continue; const s = l[i + 4]; this.q.setFromAxisAngle(this.up, l[i + 3]); M.setMatrixAt(c, this.m.compose(p.set(l[i], l[i + 1], l[i + 2]), this.q, sc.set(s * 1.25, s * k, s * 1.25))); const v = l[i + 5]; M.setColorAt(c++, col.setRGB(0.85 + v * 0.4, 0.85 + v * 0.3, 0.8 + v * 0.2)); } }
-    M.count = c; M.instanceMatrix.needsUpdate = true; if (M.instanceColor) M.instanceColor.needsUpdate = true;
+    crowd(M, c);
   }
 }

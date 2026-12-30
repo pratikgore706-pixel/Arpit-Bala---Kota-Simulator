@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { crowd } from '../gfx/shared';
 import { Buf, rng } from './geo';
 import type { City } from './city';
 
@@ -20,6 +21,6 @@ export class Lawn {
   update(x: number, z: number, radius: number) {
     if (Math.hypot(x - this.lx, z - this.lz) < 1.5) return; this.lx = x; this.lz = z; const n = Math.ceil(radius / S), cx = Math.floor(x / S), cz = Math.floor(z / S), M = this.mesh, col = new THREE.Color(), p = new THREE.Vector3(), sc = new THREE.Vector3(); let c = 0;
     for (let a = -n; a <= n && radius > 0; a++) for (let b = -n; b <= n; b++) { const l = this.cell(cx + a, cz + b); if (!l) continue; for (let i = 0; i < l.length && c < MAX; i += 6) { const d = Math.hypot(l[i] - x, l[i + 2] - z), k = Math.min(1, (radius - d) / (radius * 0.45)); if (k <= 0.05 || (k < 1 && l[i + 5] > k)) continue; const s = l[i + 4] * (0.35 + 0.65 * k); this.q.setFromAxisAngle(this.up, l[i + 3]); M.setMatrixAt(c, this.m.compose(p.set(l[i], l[i + 1], l[i + 2]), this.q, sc.set(1, s, 1))); const v = l[i + 5]; M.setColorAt(c++, v > 0.9 ? col.setRGB(1.5, 1.15, 0.9) : col.setRGB(0.85 + v * 0.35, 0.88 + v * 0.25, 0.85)); } }
-    M.count = c; M.instanceMatrix.needsUpdate = true; if (M.instanceColor) M.instanceColor.needsUpdate = true;
+    crowd(M, c);
   }
 }

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Buf, rng } from './geo';
 import { Painted, lit, thin } from '../gfx/shared';
+import { fixed } from '../gfx/beam';
 import type { City } from './city';
 import { tint } from './building';
 import { grow, pickTree, TREES } from './trees';
@@ -50,8 +51,8 @@ export const treeAt = (c: City, x: number, z: number) => pickTree(c.room(x, z), 
  * detailed version of its square is loaded, so the city never ends in front of the player, not even in the lightest mode.
  */
 export class FarAway {
-  private shot = new THREE.WebGLRenderTarget(256 * TREES.length, 256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true }); private taken = false;
-  group = new THREE.Group(); private tex: THREE.DataTexture; private x0: number; private z0: number; private nx: number; private nz: number; private u = { eye: { value: new THREE.Vector2() }, near: { value: 100 } };
+  private shot = new THREE.WebGLRenderTarget(256 * TREES.length, 256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true }); private taken = false; private pose?: ReturnType<FarAway['row']>;
+  group = fixed(new THREE.Group()); private tex: THREE.DataTexture; private x0: number; private z0: number; private nx: number; private nz: number; private u = { eye: { value: new THREE.Vector2() }, near: { value: 100 } };
   constructor(c: City) {
     const B = c.bounds; this.x0 = Math.floor(B[0] / C) - 2; this.z0 = Math.floor(B[1] / C) - 2; this.nx = Math.ceil(B[2] / C) + 3 - this.x0; this.nz = Math.ceil(B[3] / C) + 3 - this.z0;
     this.tex = new THREE.DataTexture(new Uint8Array(this.nx * this.nz * 4), this.nx, this.nz); this.tex.needsUpdate = true;
@@ -80,12 +81,18 @@ export class FarAway {
     for (const [f, a, t, d] of cells.values()) for (const [b, at, m] of [[f, a, house], [t, d, tree]] as const) if (b.verts) { const g = b.geo(); g.setAttribute('base', new THREE.Float32BufferAttribute(at, 2)); g.computeBoundingSphere(); g.boundingSphere!.radius += 14; g.boundingBox!.expandByScalar(14); if (m === house) small(g); const o = new THREE.Mesh(g, m); o.matrixAutoUpdate = false; this.group.add(o); }
     cells.clear(); // the materials' functions above would keep it
   }
+  /** The trees side by side, ready for their picture. */
+  private row(leaf: THREE.Texture, bark: THREE.Texture) {
+    const sc = new THREE.Scene(), cam = new THREE.OrthographicCamera(0, TREES.length, 1, 0, -4, 4), ms = [new THREE.MeshBasicMaterial({ map: leaf, vertexColors: true, alphaTest: 0.4, side: THREE.DoubleSide }), new THREE.MeshBasicMaterial({ map: bark, vertexColors: true })], gs: THREE.BufferGeometry[] = [];
+    for (let i = 0; i < TREES.length; i++) { const t = grow(i, true), [w, h] = CARD[i]; gs.push(t.leaf, t.bark); for (const [g, m] of [[t.leaf, ms[0]], [t.bark, ms[1]]] as const) { const o = new THREE.Mesh(g, m); o.position.set(i + 0.5, 0.01, 0); o.scale.set(1 / w, 1 / h, 1 / w); o.frustumCulled = false; sc.add(o); } }
+    return { sc, cam, trash: [...ms, ...gs] };
+  }
+  /** Has the shaders for the pictures of the trees made. */
+  ask(r: THREE.WebGLRenderer, leaf: THREE.Texture, bark: THREE.Texture) { const old = r.getRenderTarget(), { sc, cam } = (this.pose = this.row(leaf, bark)); r.setRenderTarget(this.shot); r.compile(sc, cam); r.setRenderTarget(old); }
   /** Takes the pictures of the trees, once the photos of their leaves and bark have arrived. */
   take(r: THREE.WebGLRenderer, leaf: THREE.Texture, bark: THREE.Texture) {
-    if (this.taken || !leaf.version || !bark.version) return; this.taken = true;
-    const sc = new THREE.Scene(), cam = new THREE.OrthographicCamera(0, TREES.length, 1, 0, -4, 4), ms = [new THREE.MeshBasicMaterial({ map: leaf, vertexColors: true, alphaTest: 0.4, side: THREE.DoubleSide }), new THREE.MeshBasicMaterial({ map: bark, vertexColors: true })], gs: THREE.BufferGeometry[] = [], old = r.getRenderTarget(), col = r.getClearColor(new THREE.Color()), al = r.getClearAlpha();
-    for (let i = 0; i < TREES.length; i++) { const t = grow(i, true), [w, h] = CARD[i]; gs.push(t.leaf, t.bark); for (const [g, m] of [[t.leaf, ms[0]], [t.bark, ms[1]]] as const) { const o = new THREE.Mesh(g, m); o.position.set(i + 0.5, 0.01, 0); o.scale.set(1 / w, 1 / h, 1 / w); o.frustumCulled = false; sc.add(o); } }
-    r.setRenderTarget(this.shot); r.setClearColor(0x2c3a14, 0); r.clear(); r.render(sc, cam); r.setRenderTarget(old); r.setClearColor(col, al); for (const o of [...ms, ...gs]) o.dispose();
+    if (this.taken || !leaf.version || !bark.version) return; this.taken = true; const { sc, cam, trash } = this.pose ?? this.row(leaf, bark), old = r.getRenderTarget(), col = r.getClearColor(new THREE.Color()), al = r.getClearAlpha(); this.pose = undefined;
+    r.setRenderTarget(this.shot); r.setClearColor(0x2c3a14, 0); r.clear(); r.render(sc, cam); r.setRenderTarget(old); r.setClearColor(col, al); for (const o of trash) o.dispose();
   }
   /** Say which squares have their detailed version. */
   loaded(keys: Iterable<string>) { const d = this.tex.image.data as Uint8Array; d.fill(0); for (const k of keys) { const [a, b] = k.split(',').map(Number), x = a - this.x0, z = b - this.z0; if (x >= 0 && z >= 0 && x < this.nx && z < this.nz) d[(z * this.nx + x) * 4] = 255; } this.tex.needsUpdate = true; }

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Buf, free, handOver, hex, rng } from './geo';
 import { G, lit } from '../gfx/shared';
-import { still } from '../gfx/beam';
+import { fixed, still } from '../gfx/beam';
 import { waterMat } from '../gfx/water';
 import type { City, Plant } from './city';
 import * as K from './kit';
@@ -68,7 +68,7 @@ const DARK = new Set(['walk', 'lawn', 'road', 'dirt', 'kota', 'glow', 'warm', 'j
 
 /** The Chambal between Kota Barrage and the highway bridge, with the ghats on both banks. */
 export class River {
-  fields: [number, number[]][]; sec: Stretch[]; private g = new THREE.Group(); private far: THREE.Group[] = []; private near: (THREE.Group | null)[] = []; private wait = 0; private job: { i: number; g: THREE.Group; it: Generator<void, void> } | null = null; private boats: { o: THREE.Object3D; s: number; v: number; ph: number }[] = [];
+  fields: [number, number[]][]; sec: Stretch[]; g = fixed(new THREE.Group()); /** not on the graphics card yet, see `Prep` */ later?: boolean; private far: THREE.Group[] = []; private near: (THREE.Group | null)[] = []; private wait = 0; private job: { i: number; g: THREE.Group; it: Generator<void, void> } | null = null; private boats: { o: THREE.Object3D; s: number; v: number; ph: number }[] = [];
   constructor(private c: City, private d: Data) {
     this.fields = d.fields; this.sec = d.sec.map(([kind, side, a, b, q]) => ({ kind, side, a, b, q })); c.root.add(this.g);
     const plane = (x0: number, x1: number, y: number, flow: [number, number]) => { const z0 = -2000, z1 = -1620, g = new THREE.PlaneGeometry(x1 - x0, z1 - z0); g.rotateX(-Math.PI / 2); const o = new THREE.Mesh(g, waterMat('#1b3a2e', flow, 0.6)); o.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); this.g.add(o); };
@@ -92,7 +92,7 @@ export class River {
   /** Swaps the plain version of a stretch for the detailed one when somebody comes close. One stretch at a time, put together over several frames. */
   update(x: number, z: number, range: number, ms = 4) {
     const t = G.time.value; if (this.sway > 0.0008) { this.sway *= 0.9965; for (const b of this.bells) b.rotation.x = Math.sin(t * 1.55) * this.sway; } for (const b of this.boats) { const a = b.ph + (t * b.v) / 1000, k = a - Math.floor(a), go = k < 0.5 ? k * 2 : 2 - k * 2, X = -930 + go * 1180, e = Math.min(1, Math.min(k % 0.5, 0.5 - (k % 0.5)) * 30); b.o.position.set(X, this.d.level + Math.sin(t * 1.1 + b.ph * 9) * 0.05, b.s + Math.sin(X * 0.012) * 14); b.o.rotation.set(Math.sin(t * 0.9 + b.ph) * 0.015, (k < 0.5 ? Math.PI / 2 : -Math.PI / 2) * (0.2 + 0.8 * e), Math.sin(t * 1.3) * 0.02); }
-    this.g.visible = x < 2600; if (x > 2600) return;
+    this.g.visible = x < 2600 && !this.later; if (x > 2600) return;
     if (this.job) { const t0 = performance.now(), q = this.job; while (performance.now() - t0 < ms) if (q.it.next().done) { this.near[q.i] = q.g; this.g.add(still(handOver(q.g))); this.far[q.i].visible = false; this.job = null; this.wait = 2; break; } }
     if (this.wait-- > 0) return; this.light(x, z, range * 2.1); let best = -1, bd = 1e9; const R = Math.max(110, range * 0.86);
     this.sec.forEach((s, i) => { const d = Math.hypot(Math.max(s.a - x, 0, x - s.b), Math.max(0, Math.abs(z - (s.q + s.side * 26)) - 30)), n = this.near[i]; if (this.job?.i === i) { if (d > R + 60) { free(this.job.g); this.job = null; } } else if (n && d > R + 60) { free(n); this.g.remove(n); this.near[i] = null; this.far[i].visible = true; } else if (!n && d < R && d < bd) { bd = d; best = i; } });

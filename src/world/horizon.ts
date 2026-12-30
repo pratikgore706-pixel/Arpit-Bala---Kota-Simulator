@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Buf, hex, rng } from './geo';
 import { G } from '../gfx/shared';
+import { fixed } from '../gfx/beam';
 import type { City } from './city';
 import * as K from './kit';
 import { glowMat } from './river';
@@ -53,7 +54,7 @@ function farms(c: City) {
   for (const l of cells.values()) for (const [b, m] of [[l[0], c.mats.wall], [l[1], c.mats.brick], [l[2], c.mats.flat]] as const) if (b.verts) { const o = new THREE.Mesh(b.geo(), m); o.castShadow = o.receiveShadow = true; o.matrixAutoUpdate = false; g.add(o); } return g;
 }
 export class Horizon {
-  private g = new THREE.Group(); private h = hills(); private lines: THREE.Group; private plant: THREE.Group;
+  private g = fixed(new THREE.Group()); private h = hills(); private lines: THREE.Group; private plant: THREE.Group;
   constructor(c: City) { c.root.add(this.g); this.lines = power(c); this.plant = station(c); this.g.add(this.h, this.lines, this.plant, farms(c)); }
   update(x: number, z: number) { this.g.visible = x < 2600; this.h.position.set(x, 0, z); this.lines.visible = z < -1700 || z > 560; this.plant.visible = Math.hypot(x + 1430, z + 2150) < 1500; }
 }

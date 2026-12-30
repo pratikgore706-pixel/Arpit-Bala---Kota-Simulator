@@ -48,6 +48,8 @@ export class Post {
     this.ao = new THREE.WebGLRenderTarget(w >> 1, h >> 1, o); this.ao2 = new THREE.WebGLRenderTarget(w >> 1, h >> 1, o);
     this.comp.uniforms.aoOn.value = ao ? 1 : 0; this.comp.uniforms.res.value.set(w, h);
   }
+  /** Has its shaders made before the first picture needs them. */
+  ask() { for (const m of [this.down, this.up, this.aoM, this.aoB, this.comp]) { m.blending = THREE.NoBlending; this.quad.material = m; this.r.compile(this.qs, this.cam); } }
   private pass(m: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget | null, add = false) {
     m.blending = add ? THREE.CustomBlending : THREE.NoBlending; if (add) { m.blendSrc = THREE.OneFactor; m.blendDst = THREE.OneFactor; }
     this.quad.material = m; this.r.setRenderTarget(to); this.r.render(this.qs, this.cam);

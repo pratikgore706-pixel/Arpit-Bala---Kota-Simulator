@@ -22,7 +22,7 @@ export class Pace {
   }
   /** The player pressed Auto again: forget the past and measure from the top. */
   again() { this.bad = -1; this.step = this.soft ? STEPS.length - 1 : this.top; this.capped = false; this.was = []; this.clear(); }
-  use(q: Quality | 'auto') { this.auto = q === 'auto'; const [a, b] = this.auto ? STEPS[this.step] : [q as Quality, 1]; if (this.e.quality !== a || this.e.dprScale !== b || !this.e.sized) { const first = !this.e.sized; this.e.dprScale = b; this.e.setQuality(a); this.clear(); if (first) this.wait = 150; } }
+  use(q: Quality | 'auto') { this.auto = q === 'auto'; const [a, b] = this.auto ? STEPS[this.step] : [q as Quality, 1]; if (this.e.want !== a || this.e.dprScale !== b || !this.e.sized) { const first = !this.e.sized; this.e.dprScale = b; this.e.setQuality(a); this.clear(); if (first) this.wait = 150; } }
   private clear() { this.ms = []; this.good = 0; this.wait = 45; }
   private go(step: number) { this.step = Math.max(this.top, Math.min(STEPS.length - 1, step)); this.use('auto'); try { localStorage.setItem(KEY, JSON.stringify({ step: this.step, bad: this.bad, at: Date.now(), gpu: this.gpu } satisfies Saved)); } catch { /* private window */ } }
   /** Call once per shown frame with the real time since the last one, in milliseconds. Returns true when the picture changed. */

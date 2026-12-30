@@ -11,8 +11,9 @@ import { Highway } from './highway';
 import { Horizon } from './horizon';
 import { building, corner, MESHES, newBufs, noBufs, FH, type Bld, type Bufs } from './building';
 import { wallAdAtlas, bannerAtlas, interiorAtlas, signMat } from './atlas';
-import { G, lit, patchAt } from '../gfx/shared';
-import { beam, boxed, sorted, still, zone } from '../gfx/beam';
+import { crowd, G, lit, patchAt } from '../gfx/shared';
+import { beam, boxed, fixed, shade, sorted, still, zone } from '../gfx/beam';
+import { boardMat } from '../gfx/board';
 import { windowMat } from '../gfx/window';
 import { skinMat } from '../gfx/skin';
 import { propMat } from '../gfx/paint';
@@ -37,6 +38,7 @@ const C = 64; const key = (a: number, b: number) => a + ',' + b;
 const AHEAD = 45;
 /** Colours of cows and dogs, on top of the pale coat they are modelled in. */
 const COATS = [[1, 1, 1], [1, 0.97, 0.92], [0.92, 0.94, 0.98], [0.66, 0.42, 0.25], [0.85, 0.66, 0.46], [0.3, 0.26, 0.24], [1, 1, 1], [0.55, 0.53, 0.52]].map(([r, g, b]) => new THREE.Color(r, g, b));
+const WHITE = new THREE.Color(1, 1, 1);
 /** Metres from a point to the nearest edge of a block. */
 const away = (c: Chunk, x: number, z: number) => Math.hypot(Math.max(0, Math.abs(c.cx - x) - C / 2), Math.max(0, Math.abs(c.cz - z) - C / 2));
 const HG = 12; const NOBODY: Bld = { id: 0, kind: 'fence', floors: 0, shops: [], fr: 0, pts: new Float32Array(0), cx: 0, cz: 0, r: 0, h: 0, doors: [] };
@@ -47,8 +49,10 @@ function mallGate(x0: number, z0: number, x1: number, z1: number): number[][] {
   const at = (z: number) => x0 + ((x1 - x0) * (z - z0)) / (z1 - z0), out: number[][] = [], up = z1 > z0, a = up ? lo : hi, b = up ? hi : lo;
   if (up ? z0 < a : z0 > a) out.push([x0, z0, at(a), a]); if (up ? z1 > b : z1 < b) out.push([at(b), b, x1, z1]); return out;
 }
+/** The plainer version of a shader, for weak computers. */
+const easy = (m: THREE.Material, on: boolean) => { if (!!m.defines?.LITE === on) return; m.defines = { ...m.defines }; if (on) m.defines.LITE = 1; else delete m.defines.LITE; m.needsUpdate = true; };
 export class City {
-  root = new THREE.Group(); relief = new Relief(); blds: Bld[] = []; roads: Road[] = []; nodes: { x: number; z: number; r: number[] }[] = []; lamps: Lamp[] = []; chunks = new Map<string, Chunk>(); bounds: number[] = [];
+  root = fixed(new THREE.Group()); relief = new Relief(); blds: Bld[] = []; roads: Road[] = []; nodes: { x: number; z: number; r: number[] }[] = []; lamps: Lamp[] = []; chunks = new Map<string, Chunk>(); bounds: number[] = [];
   mats!: Record<string, THREE.Material>; private byChunk = new Map<string, Bld[]>(); private footHash = new Map<string, Bld[]>(); private roadHash = new Map<string, number[]>(); private walls = new Map<string, Wall[]>(); ground!: Record<string, number[][][][]>; T = 96;
   private poleChunks = new Map<string, { x: number; z: number; ry: number; lamp: boolean; col: THREE.Color; road: number; k: number; y?: number }[]>(); private wires = new Map<string, number[][]>();
   private inst: Record<string, THREE.InstancedMesh> = {}; private queue: string[] = []; detail = 95; range = 260; private tiles = new Map<string, THREE.Group>(); reserved: { x: number; z: number; r: number }[] = []; circles = new Map<string, { x: number; z: number; r: number }[]>();
@@ -73,21 +77,28 @@ export class City {
       wall: lit(std({ ...T('wall'), normalScale: ns(0.8) }), { grime: 1 }), brick: lit(std({ ...T('brick'), normalScale: ns(1) }), { grime: 0.7 }), flat: lit(std({ roughness: 0.72, metalness: 0.05 }), { grime: 0.35 }), win: windowMat(), skin: skinMat(), sign: signMat(), shutter: lit(std({ ...T('shutter'), roughness: 0.55, metalness: 0.35, normalScale: ns(1.4) }), { grime: 0.8 }), inner: lit(std({ map: inner, emissiveMap: inner, emissive: 0xffe2b8, emissiveIntensity: 0.8, roughness: 0.9 })), ad: lit(std({ map: wallAdAtlas(), color: 0xb9b2a4, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { grime: 0.5 }), tin: lit(std({ ...T('tin'), roughness: 0.6, metalness: 0.3 }), { grime: 0.6 }), banner: lit(std({ map: ban, roughness: 0.6 }), { grime: 0.4 }),
       road: lit(new THREE.MeshStandardMaterial({ ...T('asphalt'), roughness: 0.92, normalScale: ns(1.1) }), { ground: 'road' }), walk: lit(new THREE.MeshStandardMaterial({ ...T('paver'), roughness: 0.9, color: 0xe6dfd4, normalScale: ns(1) }), { ground: 'walk' }), dirt: lit(new THREE.MeshStandardMaterial({ ...T('dirt'), roughness: 1, color: 0xf2e6d2, normalScale: ns(1) }), { ground: 'dirt', patch: true }), grass: lit(new THREE.MeshStandardMaterial({ ...T('grass'), roughness: 1, normalScale: ns(1.3) }), { ground: 'dirt' }), dust: lit(std({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, roughness: 1 }), { dust: true }), weed: lit(std({ side: THREE.DoubleSide, roughness: 0.85 })), kerb: lit(std({ ...T('conc'), roughness: 0.95 }), { grime: 0.4 }), bark: lit(std({ ...T('bark') })), leaf: lit(std({ map: tex('leaves', false), alphaTest: 0.4, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.62 }), { leaf: true }), prop: propMat(), glow: new THREE.MeshBasicMaterial({ color: 0xffffff }), water: waterMat('#1d3324', [0.3, 0.16]),
     };
-    // Panes and boards sit a finger's width off the wall: from across the river the depth buffer can't tell the two apart, so these always win.
+    this.furnish(false); // Panes and boards sit a finger's width off the wall: from across the river the depth buffer can't tell the two apart, so these always win.
     for (const [k, u] of [['win', 2], ['inner', 2], ['shutter', 2], ['banner', 3], ['sign', 3]] as const) Object.assign(this.mats[k], { polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -u });
     for (const r of this.roads) if (r.y) deck(this, r); for (const [n, x, z] of d.circles) circle(this, n, x, z); signs(this, d.gates); park(this, d.park); hilltops(this); for (const [x, z] of d.gates) this.reserved.push({ x, z, r: 4 }); if (d.river) this.river = new River(this, d.river); if (d.highway) this.highway = new Highway(this, d.highway); this.horizon = new Horizon(this); this.far = new FarAway(this); this.root.add(this.far.group); for (const [o, r] of [...(this.river?.parts() ?? []), ...(this.highway?.parts() ?? [])]) this.seen(o, r);
     for (const t of this.trees) { const k = key(Math.floor(t[0] / C), Math.floor(t[1] / C)), l = this.treeChunks.get(k); if (l) l.push(t); else this.treeChunks.set(k, [t]); }
     const im = (n: string, g: THREE.BufferGeometry, m: string, max: number, cast = true) => { const o = new THREE.InstancedMesh(g, this.mats[m], max); o.count = 0; o.frustumCulled = false; o.castShadow = cast; o.receiveShadow = true; g.computeBoundingBox(); if (cast) sorted(o); this.inst[n] = o; this.root.add(o); return o; };
-    im('pole', Props.pole(), 'prop', 500); im('lamp', Props.lampPost(), 'prop', 500); im('glow', Props.lampGlow(), 'glow', 500, false).setColorAt(0, new THREE.Color(1, 1, 1));
+    im('pole', Props.pole(), 'prop', 500); im('lamp', Props.lampPost(), 'prop', 500); im('glow', Props.lampGlow(), 'glow', 500, false).setColorAt(0, WHITE);
     const cone = new THREE.ConeGeometry(4.6, 6.8, 20, 1, true); cone.translate(0, 3.45, 1.4); const vol = (halo: boolean) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { night: G.night },
       vertexShader: `varying vec3 c; varying vec2 q; varying float f; void main(){ c=instanceColor; q=uv*2.-1.; ${halo ? 'vec4 o=viewMatrix*modelMatrix*instanceMatrix*vec4(0.,6.8,1.4,1.); f=1.; o.xy+=position.xy*1.5; o.z+=.3; gl_Position=projectionMatrix*o;' : 'vec4 w=modelMatrix*instanceMatrix*vec4(position,1.); vec3 n=normalize(mat3(instanceMatrix)*normal); f=abs(dot(n,normalize(cameraPosition-w.xyz))); f*=f*smoothstep(1.,6.,distance(cameraPosition,w.xyz)); q.y=uv.y; gl_Position=projectionMatrix*viewMatrix*w;'} }`,
       fragmentShader: `varying vec3 c; varying vec2 q; varying float f; uniform float night; void main(){ ${halo ? 'float a=max(0.,1.-length(q)); a=a*a*a*.55;' : 'float a=max(f,0.)*pow(max(q.y,0.),2.2)*.16;'} gl_FragColor=vec4(c*a*night,1.); }` });
     for (const [n, g] of [['cone', cone], ['halo', new THREE.PlaneGeometry(2, 2)]] as const) { const o = new THREE.InstancedMesh(g, vol(n === 'halo'), 500); o.count = 0; o.frustumCulled = false; o.renderOrder = 5; o.setColorAt(0, new THREE.Color()); this.inst[n] = o; this.root.add(o); }
     for (let i = 0; i < TREES.length; i++) for (const far of [false, true]) { const t = grow(i, far), q = far ? 'F' : ''; im('bark' + i + q, t.bark, 'bark', far ? 700 : 160); im('leaf' + i + q, t.leaf, 'leaf', far ? 700 : 160); }
-    im('bush', shrub('bush'), 'leaf', 500); im('boug', shrub('boug'), 'leaf', 400); im('marigold', bloom('#e8860c', '#8a3c04', 3), 'weed', 500, false); im('rose', bloom('#c2183f', '#f0b429', 7), 'weed', 500, false); im('lily', bloom('#f2ead6', '#e0a81c', 11), 'weed', 500, false); { const p = palm(); im('palm', p.trunk, 'bark', 260); im('frond', p.frond, 'weed', 260); } im('cow', Props.cow(), 'prop', 60); im('cowl', Props.cow(true), 'prop', 60); im('nap', Props.dogAsleep('#ffffff'), 'prop', 60); im('tuft', Props.tuft(), 'weed', 1400, false); this.lawn = new Lawn(this, this.mats.weed); this.wild = new Wild(this, this.mats.weed); this.wild.farmed(this.river?.fields ?? []); this.root.add(this.lawn.mesh, this.wild.mesh); G.turf.value = (this.mats.grass as THREE.MeshStandardMaterial).map; still(handOver(this.root));
+    im('bush', shrub('bush'), 'leaf', 500); im('boug', shrub('boug'), 'leaf', 400); im('marigold', bloom('#e8860c', '#8a3c04', 3), 'weed', 500, false); im('rose', bloom('#c2183f', '#f0b429', 7), 'weed', 500, false); im('lily', bloom('#f2ead6', '#e0a81c', 11), 'weed', 500, false); { const p = palm(); im('palm', p.trunk, 'bark', 260); im('frond', p.frond, 'weed', 260); } im('cow', Props.cow(), 'prop', 60); im('cowl', Props.cow(true), 'prop', 60); im('nap', Props.dogAsleep('#ffffff'), 'prop', 60); im('tuft', Props.tuft(), 'weed', 1400, false); /* these come in several colours. A crowd that got its first colour in the middle of the game would need another shader */ for (const k of ['bush', 'cow', 'cowl', 'nap', 'tuft']) this.inst[k].setColorAt(0, WHITE); for (const k in this.inst) if (this.inst[k].castShadow) shade(this.inst[k]); this.lawn = new Lawn(this, this.mats.weed); this.wild = new Wild(this, this.mats.weed); this.wild.farmed(this.river?.fields ?? []); this.root.add(this.lawn.mesh, this.wild.mesh); G.turf.value = (this.mats.grass as THREE.MeshStandardMaterial).map; still(handOver(this.root));
   }
+  /** Shows all that stands in the rooms behind the windows, or only the rooms. */
+  furnish(on: boolean) { easy(this.mats.win, !on); }
+  get furnished() { return !this.mats.win.defines?.LITE; }
+  /** A window with everything in its room, to have the shader made. */
+  pane() { return new THREE.Mesh(newBufs().win.geo(), windowMat()); }
+  /** One of everything the blocks and streets are made of, so that the shaders can be asked for before the first block stands. */
+  samples() { const b = newBufs(), g = new Buf().geo(), o = (g: THREE.BufferGeometry, m: THREE.Material, cast = false) => { const q = new THREE.Mesh(g, m); q.castShadow = cast; return q; }; return [...MESHES.filter((n) => n !== 'name').map((n) => o(b[n].geo(), this.mats[n], n === 'skin')), ...['road', 'walk', 'dirt', 'grass', 'kerb', 'dust'].map((n) => o(g, this.mats[n])), o(g, boardMat(new THREE.Texture(), 1024))]; }
   /** Built-in graphics: no bump maps, and only things close by throw a shadow. */
-  plain(on: boolean) { for (const k of ['skin', 'win']) { const m = this.mats[k]; if (!!m.defines?.LITE !== on) { m.defines = { ...m.defines }; if (on) m.defines.LITE = 1; else delete m.defines.LITE; m.needsUpdate = true; } }
+  plain(on: boolean) { easy(this.mats.skin, on);
     for (const k in this.mats) { const m = this.mats[k] as THREE.MeshStandardMaterial; if (m.normalMap && !this.bumps.has(k)) this.bumps.set(k, m.normalMap); const b = this.bumps.get(k); if (!b || k === 'water') continue; const w = on ? null : b; if (m.normalMap !== w) { m.normalMap = w; m.needsUpdate = true; } } for (const k in this.inst) if (/^(pole|lamp|cow|bark)/.test(k)) this.inst[k].castShadow = !on; }
   private nodeOf = new Map<string, number>();
   private node(x: number, z: number) { const k = Math.round(x * 10) + '|' + Math.round(z * 10); let i = this.nodeOf.get(k); if (i === undefined) { i = this.nodes.length; this.nodeOf.set(k, i); this.nodes.push({ x, z, r: [] }); } return i; }
@@ -207,7 +218,7 @@ export class City {
   /** `blunt` takes away the small details of a block, `drop` all of it. */
   private blunt(c: Chunk) { free(c.near); c.near.clear(); c.fine = false; c.names?.userData.near(false); }
   private drop(c: Chunk) { this.root.remove(c.group); free(c.group); c.circ.forEach((q: any) => q.off?.()); }
-  private blank(k: string): Chunk { const [a, b] = k.split(',').map(Number), ch: Chunk = { key: k, group: new THREE.Group(), near: new THREE.Group(), lamps: [], cx: (a + 0.5) * C, cz: (b + 0.5) * C, circ: [], dyn: [], inst: [], thrown: 0 }; ch.group.add(ch.near); return ch; }
+  private blank(k: string): Chunk { const [a, b] = k.split(',').map(Number), ch: Chunk = { key: k, group: fixed(new THREE.Group()), near: fixed(new THREE.Group()), lamps: [], cx: (a + 0.5) * C, cz: (b + 0.5) * C, circ: [], dyn: [], inst: [], thrown: 0 }; ch.group.add(ch.near); return ch; }
   /**
    * Puts a block together. It stops at every `yield`, so that the work can go on in the next frame. `coarse` is the block as one sees it from afar, `fine` its small details:
    * bars, pipes, counters, wires. Those are nine tenths of it, so only blocks close by have them. When they are made later, the houses go through the same steps once more.
@@ -281,7 +292,7 @@ export class City {
     for (const [k, g] of this.tiles) { const [a, b] = k.split(',').map(Number); if (far(a, b) > this.range + T * 1.5) { free(g); this.root.remove(g); this.tiles.delete(k); made = true; } }
     if (this.laying && far(this.laying.a, this.laying.b) > this.range + T * 1.5) { free(this.laying.g); this.laying = null; }
     for (let n = 2; n > 0; ) {
-      if (!this.laying) { let best = this.range + T, a = 0, b = 0; for (let i = cx - R; i <= cx + R; i++) for (let j = cz - R; j <= cz + R; j++) { const d = far(i, j); if (d < best && !this.tiles.has(key(i, j))) { best = d; a = i; b = j; } } if (best >= this.range + T) break; const g = new THREE.Group(); this.laying = { k: key(a, b), a, b, g, it: this.tile(a, b, g) }; }
+      if (!this.laying) { let best = this.range + T, a = 0, b = 0; for (let i = cx - R; i <= cx + R; i++) for (let j = cz - R; j <= cz + R; j++) { const d = far(i, j); if (d < best && !this.tiles.has(key(i, j))) { best = d; a = i; b = j; } } if (best >= this.range + T) break; const g = fixed(new THREE.Group()); this.laying = { k: key(a, b), a, b, g, it: this.tile(a, b, g) }; }
       const q = this.laying; if (q.it.next().done) { this.root.add(q.g); this.tiles.set(q.k, q.g); this.laying = null; made = true; n--; }
       if (performance.now() - t0 > (far(q.a, q.b) < T ? Math.max(ms, 25) : ms)) break;
     }
@@ -334,9 +345,9 @@ export class City {
     for (const k in this.inst) {
       // trees come twice: the full one close by, the light one ('F') beyond that
       const m = this.inst[k], tree = /^(bark|leaf)/.test(k), far = tree && k.endsWith('F'), cut = this.lite ? 14 : Math.max(26, this.detail * 0.55); const N = m.userData.n as number[] | undefined, b = m.geometry.boundingBox!, wide = N ? Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z) : 0; let n = 0; for (const l of this.rows) l.length = 0; const R = Math.min(this.range, (this.reach[k] ?? (tree ? 230 : 180)) * (this.lite ? 0.6 : 1));
-      for (const s of this.all[far ? k.slice(0, -1) : k] ?? []) { const e = s.m.elements, d = Math.hypot(e[12] - x, e[14] - z); if (d > R || (tree && d > cut !== far)) continue; if (d > 22) { this.sp.center.set(e[12], e[13] + 4, e[14]); this.sp.radius = 9; if (!this.fr.intersectsSphere(this.sp)) continue; } if (n >= m.instanceMatrix.count) break; n++; const u = N ? Math.hypot(e[0], e[1], e[2]) : 0; this.rows[N ? zone(e[12], e[13], e[14], Math.min(tree ? 2.5 : 9, wide * u), b.max.y * u) : 0].push(s); }
-      n = 0; for (let z = 0; z < 3; z++) { for (const s of this.rows[z]) { m.setMatrixAt(n, s.m); if (s.c) m.setColorAt(n, s.c); n++; } if (N) N[z] = N[3] = n; }
-      m.count = n; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      for (const s of this.all[far ? k.slice(0, -1) : k] ?? []) { const e = s.m.elements, dx = e[12] - x, dz = e[14] - z, d = dx * dx + dz * dz; if (d > R * R || (tree && d > cut * cut !== far)) continue; if (d > 484) { this.sp.center.set(e[12], e[13] + 4, e[14]); this.sp.radius = 9; if (!this.fr.intersectsSphere(this.sp)) continue; } if (n >= m.instanceMatrix.count) break; n++; const u = N ? Math.hypot(e[0], e[1], e[2]) : 0; this.rows[N ? zone(e[12], e[13], e[14], Math.min(tree ? 2.5 : 9, wide * u), b.max.y * u) : 0].push(s); }
+      n = 0; for (let z = 0; z < 3; z++) { for (const s of this.rows[z]) { m.setMatrixAt(n, s.m); if (m.instanceColor) m.setColorAt(n, s.c ?? WHITE); n++; } if (N) N[z] = N[3] = n; }
+      crowd(m, n);
     }
   }
 }
