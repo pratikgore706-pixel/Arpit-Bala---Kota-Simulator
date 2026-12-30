@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Buf } from '../world/geo';
 import { G, lit } from './shared';
+import { key } from './lean';
 import { ROOM_MAIN, ROOMS } from './rooms';
 
 /**
@@ -134,5 +135,5 @@ export function windowMat() {
       // the glass brings its own mirror picture, so the blurred sky must not be added on top
       .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\nradiance*=1.-wGlass;');
   };
-  m.customProgramCacheKey = () => 'window'; void G; return m;
+  m.customProgramCacheKey = key('window'); void G; return m;
 }

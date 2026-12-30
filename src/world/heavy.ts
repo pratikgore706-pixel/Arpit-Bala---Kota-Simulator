@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Buf } from './geo';
 import { CHROME, finish, GLASS, PAINT } from '../gfx/paint';
-import { Painted, lit, thin } from '../gfx/shared';
+import { Painted, lit, sheet } from '../gfx/shared';
 import { PK } from './props';
 
 /** What drives on the highway: a painted goods truck, a state bus and a tractor with its trolley. All face +z. */
@@ -14,7 +14,7 @@ const DEV = '"Rozha One","Rozha Dev"', EN = 'Khand,"Baloo 2",sans-serif';
 let ART: THREE.CanvasTexture | null = null;
 /** Sign painter's work: truck sides, tail board, crown, bus lettering. 1024 x 1024, y down. */
 function art() {
-  if (ART) return ART; const v = document.createElement('canvas'); v.width = v.height = 1024; const q = v.getContext('2d')!, R = (x: number, y: number, w: number, h: number, k: string) => { q.fillStyle = k; q.fillRect(x, y, w, h); };
+  if (ART) return ART; const [v, q] = sheet(1024, 1024), R = (x: number, y: number, w: number, h: number, k: string) => { q.fillStyle = k; q.fillRect(x, y, w, h); };
   const text = (s: string, x: number, y: number, f: string, k: string, max: number, edge?: string) => { q.font = f; q.textAlign = 'center'; q.textBaseline = 'middle'; if (edge) { q.strokeStyle = edge; q.lineWidth = 7; q.lineJoin = 'round'; q.strokeText(s, x, y, max); } q.fillStyle = k; q.fillText(s, x, y, max); };
   const lotus = (x: number, y: number, r: number, k: string, m: string) => { for (let i = 0; i < 8; i++) { q.save(); q.translate(x, y); q.rotate((i / 8) * 6.2832); q.fillStyle = k; q.beginPath(); q.moveTo(0, 0); q.quadraticCurveTo(r * 0.45, -r * 0.55, 0, -r); q.quadraticCurveTo(-r * 0.45, -r * 0.55, 0, 0); q.fill(); q.strokeStyle = m; q.lineWidth = 2; q.stroke(); q.restore(); } q.fillStyle = '#ffd23f'; q.beginPath(); q.arc(x, y, r * 0.24, 0, 7); q.fill(); };
   // truck side: seven panels between the ribs
@@ -29,7 +29,7 @@ function art() {
   R(0, 512, 1024, 100, '#f3f1ea'); R(0, 560, 1024, 34, '#1d57b0'); R(0, 594, 1024, 10, '#e07b1a'); text('राजस्थान रोडवेज', 330, 536, `48px ${DEV}`, '#12408f', 420); text('RAJASTHAN ROADWAYS', 760, 538, `700 38px ${EN}`, '#12408f', 420); text('कोटा डिपो', 512, 577, `26px ${DEV}`, '#fff', 200);
   // the same number plate for the front, and stripes for bumpers
   R(0, 640, 212, 44, '#f5d90a'); text('RJ 20 GB 0720', 106, 664, `700 34px ${EN}`, '#111', 196); R(220, 640, 212, 44, '#fbfbf7'); text('RJ 20 PA 1206', 326, 664, `700 34px ${EN}`, '#111', 196); for (let i = 0; i < 16; i++) { q.fillStyle = i % 2 ? '#111' : '#f5c40a'; q.beginPath(); q.moveTo(440 + i * 32, 684); q.lineTo(472 + i * 32, 684); q.lineTo(488 + i * 32, 640); q.lineTo(456 + i * 32, 640); q.fill(); }
-  ART = new Painted(thin(v)); ART.colorSpace = THREE.SRGBColorSpace; ART.anisotropy = 8; return ART;
+  ART = new Painted(v); ART.colorSpace = THREE.SRGBColorSpace; ART.anisotropy = 8; return ART;
 }
 /** A part of the painted sheet, in pixels, as texture coordinates. */
 const uv = (x: number, y: number, w: number, h: number) => [x / 1024, 1 - (y + h) / 1024, (x + w) / 1024, 1 - y / 1024];

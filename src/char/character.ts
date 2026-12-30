@@ -2,28 +2,29 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { chores, G, lit } from '../gfx/shared';
+import { G, letGo, lit } from '../gfx/shared';
+import { photo } from '../gfx/pics';
+import { ease } from '../gfx/slices';
 import { person, shade, smooth } from '../gfx/beam';
-import { MeshoptSimplifier } from 'three/examples/jsm/libs/meshopt_simplifier.module.js';
 import { base, cadence, mixPose, POSES, type Pose } from './pose';
 
 const V = () => new THREE.Vector3(), v1 = V(), v2 = V(), v3 = V(), v4 = V(), v5 = V(), v6 = V(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4(), e1 = new THREE.Euler();
 type Tpl = { scene: THREE.Object3D };
 const cache = new Map<string, Promise<Tpl>>();
-/** Lighter index lists for people further away: one that looks the same at arm's length, then two rougher steps. They share the points of the full mesh, which stands in for them until they are made (see `chores`). */
-const LODS = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry[]>();
-function lighten(o: THREE.SkinnedMesh, card: boolean) {
-  const g = o.geometry, P = g.attributes.position, n = g.index!.count; if (n < 1800) return; const l = [g, g, g, g]; LODS.set(g, l); let pos: Float32Array, idx: Uint32Array;
-  ([[n > 24000 ? 0.45 : 1, 0.0035], [n > 24000 ? 0.2 : 0.45, 0.012], [n > 24000 ? 0.05 : 0.16, 0.05]] as const).forEach(([k, err], at) => { if (k < 1) chores.push(() => { if (!idx) { idx = Uint32Array.from(g.index!.array as ArrayLike<number>); pos = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) { pos[i * 3] = P.getX(i); pos[i * 3 + 1] = P.getY(i); pos[i * 3 + 2] = P.getZ(i); } } const t = Math.max(300, Math.floor((n * k) / 3) * 3); let r = MeshoptSimplifier.simplify(idx, pos, 3, t, err, card ? [] : ['LockBorder'])[0]; if (r.length > t * 1.5) r = MeshoptSimplifier.simplify(idx, pos, 3, t, err, ['Prune'])[0]; if (r.length > t * 1.5 && !card) r = MeshoptSimplifier.simplifySloppy(idx, pos, 3, null, t, err)[0]; const q = new THREE.BufferGeometry(); for (const a in g.attributes) q.setAttribute(a, g.attributes[a]); if (err < 0.01) { q.morphAttributes = g.morphAttributes; q.morphTargetsRelative = g.morphTargetsRelative; } q.setIndex(new THREE.BufferAttribute(P.count > 65535 ? r : Uint16Array.from(r), 1)); l[at + 1] = q; }); });
-}
-/** Takes away the skin that lies well under the T-shirt, so that it can never show through when an arm goes up. The skin near the hems stays. */
-function underTee(scene: THREE.Object3D) {
-  const body = scene.getObjectByName('body') as THREE.SkinnedMesh, tee = scene.getObjectByName('tee') as THREE.SkinnedMesh; if (!body?.isSkinnedMesh || !tee?.isSkinnedMesh) return; scene.updateMatrixWorld(true); body.skeleton.update(); tee.skeleton.update();
-  const at = (m: THREE.SkinnedMesh) => Array.from({ length: m.geometry.attributes.position.count }, (_, i) => m.getVertexPosition(i, new THREE.Vector3()).applyMatrix4(m.matrixWorld)), T = at(tee), B = at(body), S = 0.03, key = (x: number, y: number, z: number) => `${x},${y},${z}`, c = (v: number) => Math.floor(v / S);
-  const same = new Map<string, number>(), id = T.map((p, i) => { const k = key(Math.round(p.x * 1e4), Math.round(p.y * 1e4), Math.round(p.z * 1e4)); if (!same.has(k)) same.set(k, i); return same.get(k)!; }), edge = new Map<string, number>(), I = tee.geometry.index!; for (let i = 0; i < I.count; i += 3) for (let j = 0; j < 3; j++) { const a = id[I.getX(i + j)], b = id[I.getX(i + ((j + 1) % 3))], k = a < b ? `${a}_${b}` : `${b}_${a}`; edge.set(k, (edge.get(k) ?? 0) + 1); }
-  const hem = new Set<number>(); edge.forEach((n, k) => { if (n === 1) for (const q of k.split('_')) hem.add(+q); }); const grid = new Map<string, number[]>(); T.forEach((p, i) => { if (id[i] !== i) return; const k = key(c(p.x), c(p.y), c(p.z)), l = grid.get(k); if (l) l.push(i); else grid.set(k, [i]); });
-  const hid = B.map((p) => { let d = 1e9; for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) for (const i of grid.get(key(c(p.x) + x, c(p.y) + y, c(p.z) + z)) ?? []) { const q = p.distanceTo(T[i]); if (hem.has(i) && q < 0.03) return false; d = Math.min(d, q); } return d < 0.03; });
-  const J = body.geometry.index!, out: number[] = []; for (let i = 0; i < J.count; i += 3) { const a = J.getX(i), b = J.getX(i + 1), e = J.getX(i + 2); if (!(hid[a] && hid[b] && hid[e])) out.push(a, b, e); } body.geometry.setIndex(out); body.userData.cut = [J.count / 3, out.length / 3, hem.size];
+/**
+ * What makes people cheaper to draw, worked out once by `tools/light_people.mjs`: the skin under a T-shirt is left out, and people further away get lighter index lists, one that looks the same at arm's length and two rougher ones.
+ * They share the points of the full mesh. Without the file, or for a model that has changed since, everyone is drawn in full.
+ */
+type Light = Record<string, Record<string, { of: [number, number]; cut?: number[]; light: (number[] | null)[] }>>;
+const LODS = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry[]>(); let lists: Promise<{ head: Light; data: Uint8Array } | null> | undefined;
+const light = () => (lists ??= fetch('data/people.bin').then(async (r) => { const b = await r.arrayBuffer(), n = new DataView(b).getUint32(0, true); return { head: JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))) as Light, data: new Uint8Array(b, 4 + n) }; }).catch(() => null));
+async function lighten(scene: THREE.Object3D, n: string) {
+  const l = await light(), all = l?.head[n] ?? {}, read = (g: THREE.BufferGeometry, [at, bytes, count]: number[]) => { const k = g.attributes.position.count > 65535 ? new Uint32Array(count) : new Uint16Array(count); MeshoptDecoder.decodeIndexBuffer(new Uint8Array(k.buffer), count, k.BYTES_PER_ELEMENT, l!.data.subarray(at, at + bytes)); return new THREE.BufferAttribute(k, 1); }; let old = !l;
+  for (const [name, q] of Object.entries(all)) {
+    const g = (scene.getObjectByName(name) as THREE.Mesh | undefined)?.geometry; if (!g) { old = true; continue; } if (q.cut) { if (g.index!.count === q.cut[3]) g.setIndex(read(g, q.cut)); else old = true; } if (g.attributes.position.count !== q.of[0] || g.index!.count !== q.of[1]) { old = true; continue; }
+    LODS.set(g, [g, ...q.light.map((i, at) => { if (!i) return g; const k = new THREE.BufferGeometry(); for (const a in g.attributes) k.setAttribute(a, g.attributes[a]); if (!at) { k.morphAttributes = g.morphAttributes; k.morphTargetsRelative = g.morphTargetsRelative; } k.setIndex(read(g, i)); return k; })]);
+  }
+  if (old) console.warn(`${n}: run tools/light_people.mjs again`);
 }
 /** In the files each piece of clothing has its points in a grid of its own size, and its own copy of the bones that knows this size. The size goes to the piece, so that one set of bones fits all of them. */
 function oneSkeleton(scene: THREE.Object3D) {
@@ -31,9 +32,12 @@ function oneSkeleton(scene: THREE.Object3D) {
     const size = k.boneInverses[0].clone().invert().multiply(s.boneInverses[0]); if (k.boneInverses.every((b, i) => { const a = m1.multiplyMatrices(b, size).elements, e = s.boneInverses[i].elements; return a.every((v, j) => Math.abs(v - e[j]) < 1e-5); })) m.bind(k, size.multiply(m.bindMatrix)); });
 }
 const AROUND = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.7);
-/** Half size textures for computers with little memory. */
-async function shrink(o: THREE.Object3D) { const all = new Set<THREE.Texture>(); o.traverse((m: any) => { if (m.isMesh) for (const v of Object.values(m.material)) if ((v as THREE.Texture)?.isTexture) all.add(v as THREE.Texture); }); await Promise.all([...all].map(async (t) => { const i = t.image as ImageBitmap; if (i?.width >= 512 && i.height >= 512) { t.image = await createImageBitmap(i, { resizeWidth: i.width >> 1, resizeHeight: i.height >> 1, resizeQuality: 'medium', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); t.needsUpdate = true; } })); }
-export const loadChar = (n: string) => { let p = cache.get(n); if (!p) { const l = new GLTFLoader(); l.setMeshoptDecoder(MeshoptDecoder); p = Promise.all([l.loadAsync(`models/${n}.glb`), MeshoptSimplifier.ready]).then(async ([g]) => { if (G.small) await shrink(g.scene); if (n === 'arpit' || n === 'ira') underTee(g.scene); oneSkeleton(g.scene); const seen = new Map<THREE.Material, THREE.Material>(); g.scene.traverse((o: any) => { if (!o.isMesh) return; o.castShadow = !/eye|teeth|tongue|hair$|beard|frame|lens/.test(o.name); o.receiveShadow = true; if (o.isSkinnedMesh) { o.boundingSphere = AROUND; if (!/hair$|eye|teeth|tongue|beard|lash/.test(o.name)) lighten(o, /hair/.test(o.name)); } const m = o.material as THREE.MeshStandardMaterial; if (!seen.has(m)) { if (m.alphaTest > 0) { m.alphaToCoverage = true; m.alphaTest = /beard/.test(m.name) ? (/warden|pappu/.test(n) ? 0.5 : 0.2) : 0.35; m.roughness = 0.9; m.envMapIntensity = 0.3; m.color.multiply(/hairc/.test(m.name) ? new THREE.Color(0.72, 0.68, 0.7) : new THREE.Color(0.8, 0.66, 0.56)); } if (m.name === 'skin') { m.roughness = 0.52; m.normalScale?.set(0.7, 0.7); } if (m.name === 'teeth') { m.color.multiplyScalar(0.3); m.envMapIntensity = 0.2; } if (m.name === 'tongue') m.color.multiplyScalar(0.45); if (m.name === 'lens') { m.color.setRGB(0.012, 0.022, 0.06); m.roughness = 0.08; m.metalness = 0.35; m.envMapIntensity = 1.0; } seen.set(m, lit(m, { skin: m.name === 'skin' })); } }); return { scene: g.scene }; }); cache.set(n, p); } return p; };
+/** Photos of people come through the second thread, at half size for computers with little memory. */
+const pictures = { isImageBitmapLoader: true, load(url: string, ok: (i: unknown) => void, _: unknown, no: (e: unknown) => void) { void photo(url, G.small ? 512 : 0).then((i) => (i ? ok(i) : new THREE.ImageLoader().load(url, ok, undefined, no))); } };
+const photos = (p: any) => ({ name: 'EXT_texture_webp', loadTexture: (i: number) => p.loadTextureImage(i, p.json.textures[i].extensions?.EXT_texture_webp?.source ?? p.json.textures[i].source, pictures) as Promise<THREE.Texture> });
+/** The files have weights that add up to one. three.js would go over each corner to make sure. */
+THREE.SkinnedMesh.prototype.normalizeSkinWeights = () => { /* nothing to do */ };
+export const loadChar = (n: string) => { let p = cache.get(n); if (!p) { const l = new GLTFLoader(); l.setMeshoptDecoder(MeshoptDecoder); l.register(photos); void light(); p = l.loadAsync(`models/${n}.glb`).then(async (g) => { await lighten(g.scene, n); await ease(); oneSkeleton(g.scene); const seen = new Map<THREE.Material, THREE.Material>(); g.scene.traverse((o: any) => { if (!o.isMesh) return; o.castShadow = !/eye|teeth|tongue|hair$|beard|frame|lens/.test(o.name); o.receiveShadow = true; if (o.isSkinnedMesh) o.boundingSphere = AROUND; const m = o.material as THREE.MeshStandardMaterial; if (!seen.has(m)) { for (const v of Object.values(m)) if ((v as THREE.Texture)?.isTexture) (v as THREE.Texture).onUpdate = letGo; if (m.alphaTest > 0) { m.alphaToCoverage = true; m.alphaTest = /beard/.test(m.name) ? (/warden|pappu/.test(n) ? 0.5 : 0.2) : 0.35; m.roughness = 0.9; m.envMapIntensity = 0.3; m.color.multiply(/hairc/.test(m.name) ? new THREE.Color(0.72, 0.68, 0.7) : new THREE.Color(0.8, 0.66, 0.56)); } if (m.name === 'skin') { m.roughness = 0.52; m.normalScale?.set(0.7, 0.7); } if (m.name === 'teeth') { m.color.multiplyScalar(0.3); m.envMapIntensity = 0.2; } if (m.name === 'tongue') m.color.multiplyScalar(0.45); if (m.name === 'lens') { m.color.setRGB(0.012, 0.022, 0.06); m.roughness = 0.08; m.metalness = 0.35; m.envMapIntensity = 1.0; } seen.set(m, lit(m, { skin: m.name === 'skin' })); } }); return { scene: g.scene }; }); cache.set(n, p); } return p; };
 
 const FROM: Record<string, [number, number, number]> = { stud1_lo: [0.055, 0.36, 0.16], girl1_lo: [0.055, 0.36, 0.16], stud2_lo: [0.58, 0.33, 0.07], golu_lo: [0.58, 0.33, 0.07] }, CLOTH = ['#b23a2e', '#2f5d8c', '#e8e2d2', '#7a4a86', '#d98f2b', '#3f7f7a', '#c2577a', '#3a3f4a', '#8aa04a', '#9fb7cc'], dyed = new Map<string, THREE.Material>();
 /** Gives a passer-by a shirt colour of their own. */

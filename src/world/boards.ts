@@ -32,7 +32,7 @@ export class NameBuf extends SignBuf {
   private paint(k: number) {
     const c = document.createElement('canvas'); if (G.small) k /= 2; c.width = 1024 * k; c.height = 128 * this.rows * k; const g = c.getContext('2d')!; g.scale(k, k);
     this.boards.forEach((o, i) => { g.save(); g.translate((i % 2) * 512, (i >> 1) * 128); if (o.st === WISH) wishes(g, i + this.boards.length); else paintMask(g, 512, 128, o.a, o.b, o.st, o.a.length + i, o.ar ?? 4); g.restore(); });
-    return tex(c, false, 8, true);
+    return tex(c, false);
   }
   /** Far away no name can be read, and a picture of half the size looks the same. `userData.near` paints the one or the other. */
   mesh(near: boolean) {

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { behind } from './behind';
 
 /**
  * What is worth drawing for whom. The sun has a picture of the 90 metres around the player; the lamp the player walks under shines straight down, in a cone that is not even 30 metres wide;
@@ -14,7 +15,7 @@ const within = (b: THREE.Box3, x: number, z: number, r: number) => { const i = b
 export const under = (x: number, y: number, z: number, r: number) => beam.on && Math.hypot(x - beam.x, z - beam.z) < (beam.y - y) * T + r;
 /** Can this box be seen by a camera or a light? Tighter than the ball three.js draws around things, which for a block of houses is mostly empty. */
 export function sees(f: THREE.Frustum, b: THREE.Box3) {
-  if (f === beam.lamp) { if (!within(b, beam.x, beam.z, (beam.y - b.min.y) * T)) return false; } else if (f !== beam.sun && !within(b, beam.ex, beam.ez, beam.mirror ? Math.min(800, beam.reach) : beam.reach)) return false;
+  if (f === beam.lamp) { if (!within(b, beam.x, beam.z, (beam.y - b.min.y) * T)) return false; } else if (f !== beam.sun) { if (!within(b, beam.ex, beam.ez, beam.mirror ? Math.min(800, beam.reach) : beam.reach) || !f.intersectsBox(b)) return false; const i = b.min, a = b.max; return !behind.box(i.x, i.z, a.x, a.z, a.y); }
   return f.intersectsBox(b);
 }
 /** For meshes whose points are where they stand in the world. */

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { shade, sorted, zone } from '../gfx/beam';
 import { crowd, Painted } from '../gfx/shared';
+import { ease } from '../gfx/slices';
 import RAPIER from '@dimforge/rapier3d-compat';
 import type { City, PropSpot } from '../world/city';
 import * as Props from '../world/props';
@@ -40,8 +41,8 @@ export class Physics {
   world!: RAPIER.World; items: Item[] = []; private im: Record<string, THREE.InstancedMesh> = {}; private statics = new Map<number, RAPIER.RigidBody>(); private acc = 0; paper: Paper; onSmash?: (i: Item, v: number, p: THREE.Vector3) => void; private dummy = new THREE.Matrix4(); private one = new THREE.Vector3(1, 1, 1); private tick = 0;
   constructor(private city: City, private scene: THREE.Scene) { this.paper = new Paper(scene); }
   async init() {
-    await physicsUp(); this.world = new RAPIER.World({ x: 0, y: -9.81, z: 0 }); this.world.timestep = 1 / 60; this.ground();
-    for (const k of [...Object.keys(KINDS), ...[...FAR].flatMap((k) => [k + '_far', k + '_dim'])]) { const n = k.replace(/_far|_dim/, ''), g = k === n ? KINDS[n].geo() : k.endsWith('_dim') ? this.im[n + '_far'].geometry : Props.lowPoly(KINDS[n].geo); if (!g.attributes.color) g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3)); if (!k.endsWith('_dim')) g.translate(0, -KINDS[n].off, 0); const m = new THREE.InstancedMesh(g, this.city.mats.prop, KINDS[n].max); m.count = 0; m.castShadow = m.receiveShadow = true; m.setColorAt(0, new THREE.Color(1, 1, 1)); sorted(m); shade(m); this.im[k] = m; this.scene.add(m); }
+    await physicsUp(); this.world = new RAPIER.World({ x: 0, y: -9.81, z: 0 }); this.world.timestep = 1 / 60; this.ground(); await ease(); this.world.step(); /* the first one takes much longer than all others */
+    for (const k of [...Object.keys(KINDS), ...[...FAR].flatMap((k) => [k + '_far', k + '_dim'])]) { await ease(); const n = k.replace(/_far|_dim/, ''), g = k === n ? KINDS[n].geo() : k.endsWith('_dim') ? this.im[n + '_far'].geometry : Props.lowPoly(KINDS[n].geo); if (!g.attributes.color) g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3)); if (!k.endsWith('_dim')) g.translate(0, -KINDS[n].off, 0); const m = new THREE.InstancedMesh(g, this.city.mats.prop, KINDS[n].max); m.count = 0; m.castShadow = m.receiveShadow = true; m.setColorAt(0, new THREE.Color(1, 1, 1)); sorted(m); shade(m); this.im[k] = m; this.scene.add(m); }
     this.city.onChunk = (c) => { for (const s of c.dyn) this.add(s, c); }; this.city.onDrop = (c) => { this.items = this.items.filter((i) => { if (i.chunk !== c) return true; i.off?.(); if (i.body) this.world.removeRigidBody(i.body); return false; }); };
   }
   add(s: PropSpot, chunk: unknown = null, ttl = 0) { const K = KINDS[s.type], q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), s.ry), h = hex(s.col ?? '#ffffff'); const i: Item = { k: s.type, s, p: new THREE.Vector3(s.x, s.y + K.off + (chunk ? this.city.lift(s.x, s.z) : 0), s.z), q, body: null, hit: false, col: new THREE.Color(h[0], h[1], h[2]), chunk, ttl }; this.items.push(i); if (K.solid) this.stand(i); return i; }
@@ -49,10 +50,12 @@ export class Physics {
   private ground() {
     let flat = [[-3400, -3400, 3400, 3400]]; for (const p of this.city.relief.list) { const X = (p.nx - 1) * p.s, Z = (p.nz - 1) * p.s, h = new Float32Array(p.nx * p.nz); let low = 0; for (let j = 0; j < p.nz; j++) for (let i = 0; i < p.nx; i++) { const v = p.h[j * p.nx + i]; h[i * p.nz + j] = v; low = Math.min(low, v); } this.world.createCollider(RAPIER.ColliderDesc.heightfield(p.nz - 1, p.nx - 1, h, { x: X, y: 1, z: Z }).setTranslation(p.x + X / 2, 0.06, p.z + Z / 2).setFriction(0.8)); if (low > -0.3) continue; const [a, b, c, d] = [p.x, p.z, p.x + X, p.z + Z]; flat = flat.flatMap(([x0, z0, x1, z1]) => [[x0, z0, Math.min(x1, a), z1], [Math.max(x0, c), z0, x1, z1], [Math.max(x0, a), z0, Math.min(x1, c), Math.min(z1, b)], [Math.max(x0, a), Math.max(z0, d), Math.min(x1, c), z1]].filter((q) => q[2] - q[0] > 0.01 && q[3] - q[1] > 0.01)); }
     for (const [x0, z0, x1, z1] of flat) this.world.createCollider(RAPIER.ColliderDesc.cuboid((x1 - x0) / 2, 0.5, (z1 - z0) / 2).setTranslation((x0 + x1) / 2, -0.42, (z0 + z1) / 2).setFriction(0.8));
-    // paving and steps of the riverfront
-    const fix = (d: RAPIER.ColliderDesc) => this.world.createCollider(d.setFriction(0.8)); for (const s of this.city.river?.slabs() ?? []) fix(RAPIER.ColliderDesc.cuboid(s.l, 0.25, s.w).setTranslation(s.x, s.y, s.z).setRotation({ x: Math.sin(s.a / 2), y: 0, z: 0, w: Math.cos(s.a / 2) })); for (const t of this.city.river?.tops ?? []) fix(RAPIER.ColliderDesc.cylinder(t.h / 2, t.r).setTranslation(t.x, t.h / 2 + 0.06, t.z));
     // the famous places far away and the rooms have floors of their own
     this.world.createCollider(RAPIER.ColliderDesc.cuboid(6000, 0.5, 6000).setTranslation(9400, -0.42, 5000).setFriction(0.8));
+  }
+  /** Paving and steps of the riverfront, as soon as it is built. */
+  banks() {
+    const fix = (d: RAPIER.ColliderDesc) => this.world.createCollider(d.setFriction(0.8)); for (const s of this.city.river?.slabs() ?? []) fix(RAPIER.ColliderDesc.cuboid(s.l, 0.25, s.w).setTranslation(s.x, s.y, s.z).setRotation({ x: Math.sin(s.a / 2), y: 0, z: 0, w: Math.cos(s.a / 2) })); for (const t of this.city.river?.tops ?? []) fix(RAPIER.ColliderDesc.cylinder(t.h / 2, t.r).setTranslation(t.x, t.h / 2 + 0.06, t.z));
   }
   /** Lets people and wheels bump into a parked car, as long as it stands still. */
   private stand(i: Item) { const K = KINDS[i.k]; i.off?.(); const f = new THREE.Vector3(0, 0, 1).applyQuaternion(i.q), l = K.solid!.map(([d, r]) => this.city.addCircle(i.p.x + f.x * d, i.p.z + f.z * d, r)); i.off = () => { l.forEach((o) => o()); i.off = undefined; }; }

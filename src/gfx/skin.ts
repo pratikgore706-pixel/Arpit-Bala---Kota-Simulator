@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { Buf } from '../world/geo';
 import { G, lit } from './shared';
+import { key } from './lean';
+import { colours } from './pics';
 
 /**
  * One material for everything a building is made of. The photo textures lie on top of each other in one stack and every corner
@@ -37,7 +39,7 @@ export const views = (to: SkinBuf) => Object.fromEntries(NAMES.map((n, i) => [n,
 function stack(suffix: string, srgb: boolean, base: number[]) {
   const S = G.small ? 256 : 512, n = FILES.length, d = new Uint8Array(S * S * 4 * n); for (let i = 0; i < d.length; i += 4) { d[i] = base[0]; d[i + 1] = base[1]; d[i + 2] = base[2]; d[i + 3] = 255; }
   const t = new THREE.DataArrayTexture(d, S, S, n); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true;
-  let left = n; FILES.forEach((f, k) => { const im = new Image(); const done = () => { if (!--left) t.needsUpdate = true; }; im.onerror = done; im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d', { willReadFrequently: true })!; g.translate(0, S); g.scale(1, -1); g.drawImage(im, 0, 0, S, S); d.set(g.getImageData(0, 0, S, S).data, k * S * S * 4); done(); }; im.src = `tex/${f}${suffix}.webp`; });
+  let left = n; FILES.forEach(async (f, k) => { const url = `tex/${f}${suffix}.webp`, done = () => { if (!--left) t.needsUpdate = true; }, at = k * S * S * 4, q = await colours(url, S); if (q) { d.set(new Uint8Array(q), at); done(); return; } const im = new Image(); im.onerror = done; im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d', { willReadFrequently: true })!; g.translate(0, S); g.scale(1, -1); g.drawImage(im, 0, 0, S, S); d.set(g.getImageData(0, 0, S, S).data, at); done(); }; im.src = url; });
   return t;
 }
 export function skinMat() {
@@ -45,18 +47,19 @@ export function skinMat() {
   const m = lit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 }), { grime: 1 }), f = m.onBeforeCompile;
   m.onBeforeCompile = (s, r) => {
     f.call(m, s, r); Object.assign(s.uniforms, { skM: { value: map }, skN: { value: nor } });
-    s.vertexShader = s.vertexShader.replace('#include <common>', `attribute float sheet; flat varying int vSh; varying vec2 vSu; const float SS[${LIST.length}]=${num((q) => q.s)};\n#include <common>`).replace('#include <begin_vertex>', '#include <begin_vertex>\nvSh=int(sheet+.5); vSu=uv*SS[vSh];');
+    const table = (n: string, f: (s: Sheet) => number) => `const float ${n}[${LIST.length}]=${num(f)};`;
+    s.vertexShader = s.vertexShader.replace('#include <common>', `flat varying mediump vec4 vSk; flat varying mediump vec2 vSl; varying vec2 vSu; ${table('SS', (q) => q.s)} ${table('ST', (q) => (q.tex ? FILES.indexOf(q.tex) : q === SHEETS.panel ? -2 : -1))} ${table('SR', (q) => q.rough)} ${table('SK', (q) => q.metal)} ${table('SB', (q) => q.bump)} ${table('SG', (q) => q.grime)}\n#include <common>`).replace('#include <begin_vertex>', '#include <begin_vertex>\n{ int k=int(color.a*255.+.5)&127; vSk=vec4(ST[k],SR[k],SK[k],SB[k]); vSl=vec2(SG[k],0.); vSu=uv*SS[k]; }');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `flat varying int vSh; varying vec2 vSu; uniform highp sampler2DArray skM,skN; const float ST[${LIST.length}]=${num((q) => (q.tex ? FILES.indexOf(q.tex) : -1))}, SR[${LIST.length}]=${num((q) => q.rough)}, SK[${LIST.length}]=${num((q) => q.metal)}, SB[${LIST.length}]=${num((q) => q.bump)}, SG[${LIST.length}]=${num((q) => q.grime)}; float skL=1.;\n#include <common>`)
-      .replace('#include <map_fragment>', 'if(ST[vSh]>-.5){ vec3 c=texture(skM,vec3(vSu,ST[vSh])).rgb; skL=dot(c,vec3(.3,.5,.2)); diffuseColor.rgb*=c; } else if(vSh==PANEL){ vec2 g=abs(fract(vSu/vec2(.4,.4))-.5),fw=fwidth(vSu)/.4; vec2 l=smoothstep(.5-.011-fw,.5-.011+fw*.2,g)*clamp(.03/max(fw,vec2(1e-4)),0.,1.); diffuseColor.rgb*=1.-.6*max(l.x,l.y); }'.replace('PANEL', String(NAMES.indexOf('panel'))))
+      .replace('#include <common>', 'flat varying mediump vec4 vSk; flat varying mediump vec2 vSl; varying vec2 vSu; uniform mediump sampler2DArray skM,skN; float skL=1.;\n#include <common>')
+      .replace('#include <map_fragment>', 'if(vSk.x>-.5){ vec3 c=texture(skM,vec3(vSu,vSk.x)).rgb; skL=dot(c,vec3(.3,.5,.2)); diffuseColor.rgb*=c; } else if(vSk.x<-1.5){ vec2 g=abs(fract(vSu/vec2(.4,.4))-.5),fw=fwidth(vSu)/.4; vec2 l=smoothstep(.5-.011-fw,.5-.011+fw*.2,g)*clamp(.03/max(fw,vec2(1e-4)),0.,1.); diffuseColor.rgb*=1.-.6*max(l.x,l.y); }')
       // how dirty a surface gets depends on what it is made of
-      .replace('1.-1.00*vert*clamp(run', '1.-SG[vSh]*vert*clamp(run').replace('vec3(.20,.165,.12),1.00*vert', 'vec3(.20,.165,.12),SG[vSh]*vert')
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(SR[vSh]*(ST[vSh]>-.5?1.25-.35*skL:1.),.08,1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=SK[vSh];')
+      .replace('1.-1.00*vert*clamp(run', '1.-vSl.x*vert*clamp(run').replace('vec3(.20,.165,.12),1.00*vert', 'vec3(.20,.165,.12),vSl.x*vert')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(vSk.y*(vSk.x>-.5?1.25-.35*skL:1.),.08,1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vSk.z;')
       .replace('#include <normal_fragment_maps>', `
       #ifndef LITE
-      if(ST[vSh]>-.5){ vec3 q0=dFdx(-vViewPosition),q1=dFdy(-vViewPosition); vec2 s0=dFdx(vSu),s1=dFdy(vSu); vec3 q1p=cross(q1,normal),q0p=cross(normal,q0); vec3 t=q1p*s0.x+q0p*s1.x,b=q1p*s0.y+q0p*s1.y; float dt=max(dot(t,t),dot(b,b)); float sc=dt==0.?0.:inversesqrt(dt); vec3 mn=texture(skN,vec3(vSu,ST[vSh])).xyz*2.-1.; mn.xy*=SB[vSh]; normal=normalize(mat3(t*sc,b*sc,normal)*mn); }
+      if(vSk.x>-.5){ vec3 q0=dFdx(-vViewPosition),q1=dFdy(-vViewPosition); vec2 s0=dFdx(vSu),s1=dFdy(vSu); vec3 q1p=cross(q1,normal),q0p=cross(normal,q0); vec3 t=q1p*s0.x+q0p*s1.x,b=q1p*s0.y+q0p*s1.y; float dt=max(dot(t,t),dot(b,b)); float sc=dt==0.?0.:inversesqrt(dt); vec3 mn=texture(skN,vec3(vSu,vSk.x)).xyz*2.-1.; mn.xy*=vSk.w; normal=normalize(mat3(t*sc,b*sc,normal)*mn); }
       #endif
       `);
   };
-  m.customProgramCacheKey = () => 'skin'; return m;
+  m.customProgramCacheKey = key('skin'); return m;
 }

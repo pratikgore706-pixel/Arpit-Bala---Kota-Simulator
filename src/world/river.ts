@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Buf, free, handOver, hex, rng } from './geo';
 import { G, lit } from '../gfx/shared';
 import { fixed, still } from '../gfx/beam';
+import type { Steps } from '../gfx/slices';
 import { waterMat } from '../gfx/water';
 import type { City, Plant } from './city';
 import * as K from './kit';
@@ -68,12 +69,15 @@ const DARK = new Set(['walk', 'lawn', 'road', 'dirt', 'kota', 'glow', 'warm', 'j
 
 /** The Chambal between Kota Barrage and the highway bridge, with the ghats on both banks. */
 export class River {
-  fields: [number, number[]][]; sec: Stretch[]; g = fixed(new THREE.Group()); /** not on the graphics card yet, see `Prep` */ later?: boolean; private far: THREE.Group[] = []; private near: (THREE.Group | null)[] = []; private wait = 0; private job: { i: number; g: THREE.Group; it: Generator<void, void> } | null = null; private boats: { o: THREE.Object3D; s: number; v: number; ph: number }[] = [];
+  fields: [number, number[]][]; sec: Stretch[]; g = fixed(new THREE.Group()); /** not built or not on the graphics card yet, see `Prep` */ later = true; private far: THREE.Group[] = []; private near: (THREE.Group | null)[] = []; private wait = 0; private job: { i: number; g: THREE.Group; it: Generator<void, void> } | null = null; private boats: { o: THREE.Object3D; s: number; v: number; ph: number }[] = [];
   constructor(private c: City, private d: Data) {
-    this.fields = d.fields; this.sec = d.sec.map(([kind, side, a, b, q]) => ({ kind, side, a, b, q })); c.root.add(this.g);
-    const plane = (x0: number, x1: number, y: number, flow: [number, number]) => { const z0 = -2000, z1 = -1620, g = new THREE.PlaneGeometry(x1 - x0, z1 - z0); g.rotateX(-Math.PI / 2); const o = new THREE.Mesh(g, waterMat('#1b3a2e', flow, 0.6)); o.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); this.g.add(o); };
+    this.fields = d.fields; this.sec = d.sec.map(([kind, side, a, b, q]) => ({ kind, side, a, b, q }));
+  }
+  /** Builds all of it. */
+  *raise(): Steps {
+    const { c, d } = this; c.root.add(this.g); const plane = (x0: number, x1: number, y: number, flow: [number, number]) => { const z0 = -2000, z1 = -1620, g = new THREE.PlaneGeometry(x1 - x0, z1 - z0); g.rotateX(-Math.PI / 2); const o = new THREE.Mesh(g, waterMat('#1b3a2e', flow, 0.6)); o.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); this.g.add(o); };
     plane(d.barrage + 8.1, 1440, d.level, [0.55, 0.04]); plane(-2016, d.barrage + 8.1, d.upper, [0.12, 0]);
-    this.sec.forEach((s, i) => { const o = new THREE.Group(); for (const _ of this.stretch(s, false, true, o)) void _; this.far.push(o); this.near.push(null); this.g.add(o); void i; }); this.posts(); this.g.add(barrage(c, d.barrage, d.upper, d.level), bridge(c, d.bridge, d.level)); this.fleet();
+    for (const s of this.sec) { const o = new THREE.Group(); yield* this.stretch(s, false, true, o); this.far.push(o); this.near.push(null); this.g.add(o); yield; } this.posts(); yield; this.g.add(barrage(c, d.barrage, d.upper, d.level)); yield; this.g.add(bridge(c, d.bridge, d.level)); yield; this.fleet();
   }
   /** Its outline for the map: the south bank from left to right, then the north bank back. */
   outline(): [number, number][] { const S: [number, number][] = [], N: [number, number][] = [], ease = (t: number) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }; for (let x = -2016; x <= 1440; x += 24) { let a: number, b: number; const l = this.sec.find((s) => s.side > 0 && x >= s.a && x < s.b), r = this.sec.find((s) => s.side < 0 && x >= s.a && x < s.b); if (l && r) { a = l.q - 14; b = r.q + 14; } else if (x < -960) { const t = x > -1012 ? 0 : 1; a = -1716 + 6 * Math.sin(x / 70) * t + (x < -1100 ? 9 * Math.sin(x / 170) : 0) - 9; b = -1906 - 7 * Math.sin(x / 90) * t + 9; } else { const t = Math.min(1, (x - 272) / 60); a = -1716 + 8 * Math.sin((x - 300) / 90) * t - 60 * ease((x - 700) / 700) - 8; b = -1906 - 8 * Math.sin((x - 280) / 80) * t - 60 * ease((x - 700) / 700) + 8; } S.push([x, a]); N.push([x, b]); } return [...S, ...N.reverse()]; }

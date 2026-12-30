@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Buf } from '../world/geo';
 import { lit } from './shared';
+import { key } from './lean';
 import { MIRROR, mirrorU } from './window';
 
 /** Finishes on loose things. They are kept in the texture coordinates, which props have no other use for. */
@@ -23,5 +24,5 @@ export function propMat() {
       .replace('#include <emissivemap_fragment>', `
       if(fin>0&&fin<4){ vec3 N=inverseTransformDirection(normal,viewMatrix), V=normalize(vWP-cameraPosition), R=reflect(V,N); float c=clamp(dot(-V,N),0.,1.), f0=fin==1?.045:fin==2?.09:.62, F=f0+(1.-f0)*pow(1.-c,5.); vec3 sm=street(R,1.-uNight); totalEmissiveRadiance+=mix(vec3(dot(sm,vec3(.33))),sm,.55)*F*(1.-dst)*(fin==3?diffuseColor.rgb*1.4:vec3(1.)); }`);
   };
-  m.customProgramCacheKey = () => 'prop'; return m;
+  m.customProgramCacheKey = key('prop'); return m;
 }

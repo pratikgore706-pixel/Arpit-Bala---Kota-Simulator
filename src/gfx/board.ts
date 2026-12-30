@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Buf } from '../world/geo';
 import { lit } from './shared';
+import { key } from './lean';
 
 /**
  * Name boards. The sheet only holds where letters and strips are (red: name, green: strip or border, blue: second line), the
@@ -62,5 +63,5 @@ export function boardMat(t: THREE.Texture, width: number) {
     f.call(m, s, r); s.uniforms.sheetW = { value: width }; s.vertexShader = s.vertexShader.replace('#include <common>', 'attribute vec4 ink; attribute vec2 glow; varying vec4 vInk; varying vec2 vGlow;\n#include <common>').replace('#include <begin_vertex>', '#include <begin_vertex>\nvInk=ink; vGlow=glow;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', 'uniform float sheetW; varying vec4 vInk; varying vec2 vGlow; vec3 bEm=vec3(0.); float bRough=.5, bMetal=0.;\n#include <common>').replace('#include <map_fragment>', '').replace('#include <color_fragment>', '#include <color_fragment>\n' + MAIN).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=bRough;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=bMetal;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance=bEm*uNight;');
   };
-  m.customProgramCacheKey = () => 'board'; return m;
+  m.customProgramCacheKey = key('board'); return m;
 }

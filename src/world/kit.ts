@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Buf, hex, rng } from './geo';
-import { G, Painted, lit, thin } from '../gfx/shared';
+import { G, Painted, lit, sheet, thin } from '../gfx/shared';
 import { waterMat } from '../gfx/water';
 
 /** Parts for the big Kota landmarks: arches, domes, chhatris, palaces, statues, water, signs. */
@@ -96,8 +96,8 @@ const SAME = new Map<string, { m: THREE.MeshStandardMaterial; n: number }>();
 /** Painted board. Lit from behind at night. `far` is for one that is only seen from more than a hundred metres. Boards that say the same share one picture. */
 export function board(lines: [string, string, string][], w: number, h: number, bg: string, glow = 0.9, far = false) {
   const id = JSON.stringify([lines, w, h, bg, glow, far]), had = SAME.get(id), geo = new THREE.PlaneGeometry(w, h); const share = (q: { m: THREE.MeshStandardMaterial; n: number }) => { q.n++; const o = new THREE.Mesh(geo, q.m); o.userData.free = () => { if (--q.n) return; SAME.delete(id); q.m.map!.dispose(); q.m.dispose(); }; return o; }; if (had) return share(had);
-  const W = (h > w ? 512 : 1024) / (far ? 4 : 1), cv = document.createElement('canvas'); cv.width = W; cv.height = Math.round((W * h) / w); const c = cv.getContext('2d')!; c.fillStyle = bg; c.fillRect(0, 0, W, cv.height); c.textAlign = 'center'; c.textBaseline = 'middle'; const n = lines.length; lines.forEach(([t, font, col], i) => { c.fillStyle = col; const H = cv.height / n; let s = H * 0.72; c.font = `${s}px ${font}`; const m = c.measureText(t).width; if (m > W * 0.94) { s *= (W * 0.94) / m; c.font = `${s}px ${font}`; } c.fillText(t, W / 2, H * (i + 0.54)); });
-  const t = new Painted(thin(cv)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const q = { m: lit(new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: glow, roughness: 0.6 }), { windows: true }), n: 0 }; SAME.set(id, q); return share(q);
+  const W = (h > w ? 512 : 1024) / (far ? 4 : 1), tall = Math.round((W * h) / w), [cv, c] = sheet(W, tall); c.fillStyle = bg; c.fillRect(0, 0, W, tall); c.textAlign = 'center'; c.textBaseline = 'middle'; const n = lines.length; lines.forEach(([t, font, col], i) => { c.fillStyle = col; const H = tall / n; let s = H * 0.72; c.font = `${s}px ${font}`; const m = c.measureText(t).width; if (m > W * 0.94) { s *= (W * 0.94) / m; c.font = `${s}px ${font}`; } c.fillText(t, W / 2, H * (i + 0.54)); });
+  const t = new Painted(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const q = { m: lit(new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: glow, roughness: 0.6 }), { windows: true }), n: 0 }; SAME.set(id, q); return share(q);
 }
 /** Water jets drawn as soft points, coloured at night. */
 export function fountains(at: [number, number, number, number][], white = false) {

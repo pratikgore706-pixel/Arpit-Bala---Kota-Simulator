@@ -1,12 +1,15 @@
 import * as THREE from 'three';
 import { Buf, rng } from './geo';
 import { Painted, lit, thin } from '../gfx/shared';
+import { key } from '../gfx/lean';
 import { fixed } from '../gfx/beam';
+import { Arena, Cell, stage, type Item } from '../gfx/arena';
+import { type Steps } from '../gfx/slices';
 import type { City } from './city';
 import { tint } from './building';
 import { grow, pickTree, TREES } from './trees';
 
-const C = 64, BLOCK = 320;
+const C = 64, BLOCK = 160;
 /**
  * The fronts of houses for a distance, eight bays wide: seven storeys with windows under sunshades, balconies with washing, pipes and air coolers, and below them a row of
  * shops. The second picture is what shines at night.
@@ -38,8 +41,6 @@ function fronts(lite: boolean) {
   }
   const t = (c: HTMLCanvasElement) => { const v = new Painted(thin(c)); v.wrapS = THREE.RepeatWrapping; v.colorSpace = THREE.SRGBColorSpace; v.anisotropy = lite ? 4 : 8; return v; }; return { map: t(cd), night: t(cn) };
 }
-/** Half the memory: there are half a million corners in the distance. */
-function small(g: THREE.BufferGeometry) { const A = g.attributes, by = (k: string) => A[k].array; g.setAttribute('normal', new THREE.BufferAttribute(Int8Array.from(by('normal'), (v) => Math.round(v * 127)), 3, true)); g.setAttribute('color', new THREE.BufferAttribute(Uint8Array.from(by('color'), (v) => Math.round(Math.min(1, v) * 255)), 3, true)); g.setAttribute('uv', new THREE.Float16BufferAttribute([...by('uv')], 2)); g.setAttribute('base', new THREE.BufferAttribute(Uint8Array.from(by('base')), 2)); }
 /** A spot of plain wall in the picture, for sides without windows and for roofs. */
 const BLANK = [0.004, 0.86, 0.006, 0.862];
 /** Size of the picture taken of each kind of tree, in metres. */
@@ -52,17 +53,17 @@ export const treeAt = (c: City, x: number, z: number) => pickTree(c.room(x, z), 
  */
 export class FarAway {
   private shot = new THREE.WebGLRenderTarget(256 * TREES.length, 256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true }); private taken = false; private pose?: ReturnType<FarAway['row']>;
-  group = fixed(new THREE.Group()); private tex: THREE.DataTexture; private x0: number; private z0: number; private nx: number; private nz: number; private u = { eye: { value: new THREE.Vector2() }, near: { value: 100 } };
-  constructor(c: City) {
-    const B = c.bounds; this.x0 = Math.floor(B[0] / C) - 2; this.z0 = Math.floor(B[1] / C) - 2; this.nx = Math.ceil(B[2] / C) + 3 - this.x0; this.nz = Math.ceil(B[3] / C) + 3 - this.z0;
-    this.tex = new THREE.DataTexture(new Uint8Array(this.nx * this.nz * 4), this.nx, this.nz); this.tex.needsUpdate = true;
-    const w = fronts(c.lite), mk = (m: THREE.MeshStandardMaterial, windowsOn: boolean, test: string) => { lit(m, windowsOn ? { windows: true } : { leaf: true }); const f = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { f.call(m, s, r); Object.assign(s.uniforms, { farT: { value: this.tex }, farE: this.u.eye, farN: this.u.near }); s.vertexShader = s.vertexShader.replace('void main() {', 'attribute vec2 base; uniform sampler2D farT; uniform vec2 farE; uniform float farN;\nvoid main() {').replace(/\}\s*$/, `if(${test}) gl_Position=vec4(2.,2.,2.,1.);\n}`);
+  group = fixed(new THREE.Group()); /** the houses of each square of 64 metres */ private cells = new Map<string, Cell>(); private u = { eye: { value: new THREE.Vector2() }, near: { value: 100 } };
+  constructor(private c: City) {}
+  /** Builds all of it. */
+  *raise(): Steps {
+    const { c } = this, w = fronts(c.lite), mk = (m: THREE.MeshStandardMaterial, windowsOn: boolean, test: string) => { lit(m, windowsOn ? { windows: true } : { leaf: true }); const f = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { f.call(m, s, r); if (test) { Object.assign(s.uniforms, { farE: this.u.eye, farN: this.u.near }); s.vertexShader = s.vertexShader.replace('void main() {', 'attribute vec2 card; uniform vec2 farE; uniform float farN;\nvoid main() {').replace(/\}\s*$/, `if(${test}) gl_Position=vec4(2.,2.,2.,1.);\n}`); }
       // a tree is a picture that always turns to the eye, lit as the round crown it shows
-      if (!windowsOn) s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', 'vec2 toE=normalize(cameraPosition.xz-position.xz+vec2(1e-4,0.)); vec3 acr=vec3(toE.y,0.,-toE.x); vec3 objectNormal=normalize(vec3(toE.x,0.,toE.y)*.6+acr*sign(normal.x)*.8+vec3(0.,normal.y>0.?1.1:-.25,0.));').replace('#include <begin_vertex>', 'vec3 transformed=position+acr*normal.x+vec3(0.,normal.y,0.);'); }; m.customProgramCacheKey = () => 'far' + test; return m; };
-    const house = mk(new THREE.MeshStandardMaterial({ vertexColors: true, map: w.map, emissiveMap: w.night, emissive: 0xffffff, emissiveIntensity: 0.8, roughness: 0.9 }), true, 'texelFetch(farT,ivec2(base),0).r>.5'), tree = mk(new THREE.MeshStandardMaterial({ map: this.shot.texture, alphaTest: 0.42, alphaToCoverage: true, vertexColors: true, roughness: 0.62 }), false, 'distance(base,farE)<farN');
-    this.land(c); const cells = new Map<string, [Buf, number[], Buf, number[]]>(), cell = (x: number, z: number) => { const k = Math.floor(x / BLOCK) + ',' + Math.floor(z / BLOCK); let q = cells.get(k); if (!q) cells.set(k, (q = [new Buf(), [], new Buf(), []])); return q; };
+      if (!windowsOn) s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', 'vec2 toE=normalize(cameraPosition.xz-position.xz+vec2(1e-4,0.)); vec3 acr=vec3(toE.y,0.,-toE.x); vec3 objectNormal=normalize(vec3(toE.x,0.,toE.y)*.6+acr*sign(card.x)*.8+vec3(0.,card.y>0.?1.1:-.25,0.));').replace('#include <begin_vertex>', 'vec3 transformed=position+acr*card.x+vec3(0.,card.y,0.);'); }; m.customProgramCacheKey = key('far' + test); return m; };
+    const house = mk(new THREE.MeshStandardMaterial({ vertexColors: true, map: w.map, emissiveMap: w.night, emissive: 0xffffff, emissiveIntensity: 0.8, roughness: 0.9 }), true, ''), tree = mk(new THREE.MeshStandardMaterial({ map: this.shot.texture, alphaTest: 0.42, alphaToCoverage: true, vertexColors: true, roughness: 0.62 }), false, 'distance(position.xz,farE)<farN');
+    yield; yield* this.land(c); let count = 0; const blocks = new Map<string, Buf>(), woods = new Map<string, [Cell, Buf, number[]]>();
     for (const b of c.blds) {
-      const [f, a] = cell(b.cx, b.cz), n = b.pts.length / 2, k0 = f.verts, col = tint(b), H = b.h + 0.8, pts: THREE.Vector2[] = [], h0 = Math.abs(Math.sin(b.id * 12.9898) * 43758.5) % 1; let best = 0, dir = [1, 0];
+      if (count++ % 24 === 0) yield; const kk = Math.floor(b.cx / C) + ',' + Math.floor(b.cz / C); let f = blocks.get(kk)!; if (!f) blocks.set(kk, (f = new Buf())); const n = b.pts.length / 2, col = tint(b), H = b.h + 0.8, pts: THREE.Vector2[] = [], h0 = Math.abs(Math.sin(b.id * 12.9898) * 43758.5) % 1; let best = 0, dir = [1, 0];
       for (let e = 0; e < n; e++) {
         const j = (e + 1) % n, x0 = b.pts[e * 2], z0 = b.pts[e * 2 + 1], x1 = b.pts[j * 2], z1 = b.pts[j * 2 + 1], L = Math.hypot(x1 - x0, z1 - z0); pts.push(new THREE.Vector2(x0, z0)); if (L < 0.3) continue; const u = Math.round(L / 3.2), way = (b.fr >> (2 * e)) & 3, u0 = Math.floor(h0 * 8 + e * 3) / 8; if (way === 1 && L > best) { best = L; dir = [(x1 - x0) / L, (z1 - z0) / L]; }
         const wall = (y0: number, y1: number, uv: number[]) => f.quad([x1, y0, z1], [x0, y0, z0], [x0, y1, z0], [x1, y1, z1], uv, col); if (!u || way > 1) { wall(0, H, BLANK); continue; }
@@ -75,11 +76,11 @@ export class FarAway {
         const r = [-dir[0], -dir[1]], g = [-r[1], r[0]], hh = b.kind === 'hostel' && b.floors > 4 ? 3.6 : 2.5, bx = (x: number, z: number, w: number, dd: number, y0: number, y1: number, cc: number[]) => { const P = (i: number, j2: number, y: number) => [b.cx + r[0] * (x + i * w) + g[0] * (z + j2 * dd), y, b.cz + r[1] * (x + i * w) + g[1] * (z + j2 * dd)]; for (const [p, q] of [[[-1, 1], [1, 1]], [[1, 1], [1, -1]], [[1, -1], [-1, -1]], [[-1, -1], [-1, 1]]]) f.quad(P(p[0], p[1], y0), P(q[0], q[1], y0), P(q[0], q[1], y1), P(p[0], p[1], y1), BLANK, cc); f.quad(P(-1, 1, y1), P(1, 1, y1), P(1, -1, y1), P(-1, -1, y1), BLANK, cc); };
         bx(0, 0, 1.4, 1.7, b.h, b.h + hh, col); bx(h0 < 0.5 ? 0 : -0.62, 0, 0.5, 0.5, b.h + hh, b.h + hh + 1.2, h0 < 0.75 ? [0.012, 0.012, 0.014] : [0.02, 0.07, 0.24]); if (h0 >= 0.5) bx(0.62, 0, 0.5, 0.5, b.h + hh, b.h + hh + 1.2, [0.012, 0.012, 0.014]);
       }
-      const cx = Math.floor(b.cx / C) - this.x0, cz = Math.floor(b.cz / C) - this.z0; for (let q = k0; q < f.verts; q++) a.push(cx, cz);
     }
-    for (const [x, z, s] of c.trees) { const [, , f, a] = cell(x, z), k = f.verts, t = treeAt(c, x, z), [w, h] = CARD[t], y = c.lift(x, z), g = 0.88 + (Math.abs(x * 7.3 + z) % 1) * 0.24; for (const [e, v] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { f.p.push(x, y, z); f.n.push((e * w * s) / 2, v * h * s, 0); f.u.push((t + 0.5 + e * 0.496) / TREES.length, v * 0.99 + 0.005); f.c.push(g, g, g); a.push(x, z); } f.i.push(k, k + 1, k + 2, k, k + 2, k + 3); }
-    for (const [f, a, t, d] of cells.values()) for (const [b, at, m] of [[f, a, house], [t, d, tree]] as const) if (b.verts) { const g = b.geo(); g.setAttribute('base', new THREE.Float32BufferAttribute(at, 2)); g.computeBoundingSphere(); g.boundingSphere!.radius += 14; g.boundingBox!.expandByScalar(14); if (m === house) small(g); const o = new THREE.Mesh(g, m); o.matrixAutoUpdate = false; this.group.add(o); }
-    cells.clear(); // the materials' functions above would keep it
+    for (const [x, z, s] of c.trees) { if (count++ % 60 === 0) yield; const kk = Math.floor(x / BLOCK) + ',' + Math.floor(z / BLOCK); let q = woods.get(kk)!; if (!q) woods.set(kk, (q = [new Cell(), new Buf(), []])); const [cell, f, a] = q, k = f.verts, t = treeAt(c, x, z), [w, h] = CARD[t], y = c.lift(x, z), g = 0.88 + (Math.abs(x * 7.3 + z) % 1) * 0.24, r = (w * s) / 2; for (const [e, v] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { f.p.push(x, y, z); f.n.push(0, 1, 0); f.u.push((t + 0.5 + e * 0.496) / TREES.length, v * 0.99 + 0.005); f.c.push(g, g, g); a.push(e * r, v * h * s); } cell.hold(x - r, y, z - r); cell.hold(x + r, y + h * s, z + r); f.i.push(k, k + 1, k + 2, k, k + 2, k + 3); }
+    const homes: Item[] = [], trees: Item[] = []; for (const [k, f] of blocks) { if (count++ % 10 === 0) yield; const cell = new Cell(); cell.mirror = cell.cast = true; this.cells.set(k, cell); homes.push({ cell, geo: f.geo() }); } for (const [cell, f, a] of woods.values()) { const geo = f.geo(); geo.setAttribute('card', new THREE.Float32BufferAttribute(a, 2)); trees.push({ cell, geo }); }
+    for (const [l, m, order, name] of [[homes, house, 10, 'far houses'], [trees, tree, 11, 'far trees']] as const) if (l.length) yield* new Arena(m, l[0].geo, { name, order, receive: false, whole: true }).lay(l);
+    blocks.clear(); woods.clear(); // the materials' functions above would keep them
   }
   /** The trees side by side, ready for their picture. */
   private row(leaf: THREE.Texture, bark: THREE.Texture) {
@@ -95,21 +96,21 @@ export class FarAway {
     r.setRenderTarget(this.shot); r.setClearColor(0x2c3a14, 0); r.clear(); r.render(sc, cam); r.setRenderTarget(old); r.setClearColor(col, al); for (const o of trash) o.dispose();
   }
   /** Say which squares have their detailed version. */
-  loaded(keys: Iterable<string>) { const d = this.tex.image.data as Uint8Array; d.fill(0); for (const k of keys) { const [a, b] = k.split(',').map(Number), x = a - this.x0, z = b - this.z0; if (x >= 0 && z >= 0 && x < this.nx && z < this.nz) d[(z * this.nx + x) * 4] = 255; } this.tex.needsUpdate = true; }
-  private land(c: City) {
+  loaded(keys: { has(k: string): boolean }) { for (const [k, q] of this.cells) { const on = !keys.has(k); if (q.on !== on) { q.on = on; stage.fresh = false; } } }
+  private *land(c: City): Steps {
     const B = c.bounds, E = 900, T = c.T, X0 = B[0] - E, Z0 = B[1] - E, X1 = B[2] + E, Z1 = B[3] + E, W = 1400, s = W / (X1 - X0), H = Math.round((Z1 - Z0) * s), cv = document.createElement('canvas'); cv.width = W; cv.height = H; const q = cv.getContext('2d')!, R = rng(77); q.fillStyle = '#a99674'; q.fillRect(0, 0, W, H);
     // open country: small fields all round, as far as one can see
     for (let z = 0; z < H; ) { const h = (55 + R() * 75) * s; for (let x = -R() * 60; x < W; ) { const w = (50 + R() * 110) * s; q.fillStyle = ['#7d8a4a', '#8a9a50', '#b9a33a', '#a08a66', '#8f7552', '#b3a274', '#9a9560'][Math.floor(R() * 7)]; q.beginPath(); q.moveTo(x, z); q.lineTo(x + w - 1, z + (R() - 0.5) * 3); q.lineTo(x + w - 1, z + h - 1); q.lineTo(x, z + h - 1); q.fill(); x += w; } z += h; }
-    q.setTransform(s, 0, 0, s, -X0 * s, -Z0 * s); q.fillStyle = '#a99674'; q.fillRect(B[0] + 60, -1600, B[2] - B[0] - 120, 2360); for (let i = 0; i < 2600; i++) { q.fillStyle = ['rgba(120,112,70,.35)', 'rgba(190,170,135,.3)', 'rgba(105,95,72,.25)'][i % 3]; q.beginPath(); q.ellipse(B[0] + R() * (B[2] - B[0]), B[1] + R() * (B[3] - B[1]), 6 + R() * 26, 5 + R() * 18, R() * 3, 0, 7); q.fill(); }
+    yield; q.setTransform(s, 0, 0, s, -X0 * s, -Z0 * s); q.fillStyle = '#a99674'; q.fillRect(B[0] + 60, -1600, B[2] - B[0] - 120, 2360); for (let i = 0; i < 2600; i++) { q.fillStyle = ['rgba(120,112,70,.35)', 'rgba(190,170,135,.3)', 'rgba(105,95,72,.25)'][i % 3]; q.beginPath(); q.ellipse(B[0] + R() * (B[2] - B[0]), B[1] + R() * (B[3] - B[1]), 6 + R() * 26, 5 + R() * 18, R() * 3, 0, 7); q.fill(); }
     for (const [t, l] of c.river?.fields ?? []) { q.fillStyle = ['#6f8a3c', '#b7a02c', '#8a6c49', '#b39d6a'][t]; q.beginPath(); for (let i = 0; i < l.length; i += 2) q.lineTo(l[i] / 10, l[i + 1] / 10); q.fill(); }
-    const paint = (i: number, col: string) => { q.fillStyle = col; for (const k in c.ground) for (const poly of c.ground[k][i] ?? []) { q.beginPath(); for (const r of poly) { for (let j = 0; j < r.length; j += 2) j ? q.lineTo(r[j] / 10, r[j + 1] / 10) : q.moveTo(r[0] / 10, r[1] / 10); q.closePath(); } q.fill('evenodd'); } }; paint(2, '#6f7f3f'); paint(1, '#a39887'); paint(0, '#58565a'); paint(3, '#2c4034');
+    yield; const paint = function* (i: number, col: string): Steps { let n = 0; for (const k in c.ground) { if (n++ % 60 === 0) yield; q.fillStyle = col; for (const poly of c.ground[k][i] ?? []) { q.beginPath(); for (const r of poly) { for (let j = 0; j < r.length; j += 2) j ? q.lineTo(r[j] / 10, r[j + 1] / 10) : q.moveTo(r[0] / 10, r[1] / 10); q.closePath(); } q.fill('evenodd'); } } }; yield* paint(2, '#6f7f3f'); yield* paint(1, '#a39887'); yield* paint(0, '#58565a'); yield* paint(3, '#2c4034');
     for (const b of c.blds) { q.fillStyle = '#7d766c'; q.beginPath(); for (let i = 0; i < b.pts.length; i += 2) q.lineTo(b.pts[i], b.pts[i + 1]); q.fill(); }
-    const map = new Painted(thin(cv)); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; const g = new Buf(), P = c.relief.list, cut = (a: number, b: number, i: 0 | 1) => [...new Set([a, b, ...P.flatMap((p) => { const s0 = i ? p.z : p.x, L = ((i ? p.nz : p.nx) - 1) * p.s; return [s0, s0 + L]; })])].filter((v) => v >= a && v <= b).sort((u, v) => u - v), xs = cut(X0, X1, 0), zs = cut(Z0, Z1, 1);
+    yield; const map = new Painted(thin(cv)); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; const g = new Buf(), P = c.relief.list, cut = (a: number, b: number, i: 0 | 1) => [...new Set([a, b, ...P.flatMap((p) => { const s0 = i ? p.z : p.x, L = ((i ? p.nz : p.nx) - 1) * p.s; return [s0, s0 + L]; })])].filter((v) => v >= a && v <= b).sort((u, v) => u - v), xs = cut(X0, X1, 0), zs = cut(Z0, Z1, 1);
     const quad = (x0: number, z0: number, x1: number, z1: number, up: boolean) => { const k = g.verts; for (const [x, z] of [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]) { g.p.push(x, (up ? c.relief.lift(Math.min(x, x1 - 0.01), Math.min(z, z1 - 0.01)) : 0) - 0.3, z); g.n.push(0, 1, 0); g.u.push((x - X0) / (X1 - X0), 1 - (z - Z0) / (Z1 - Z0)); g.c.push(1, 1, 1); } g.i.push(k, k + 2, k + 1, k, k + 3, k + 2); };
     for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < zs.length - 1; j++) { const x0 = xs[i], x1 = xs[i + 1], z0 = zs[j], z1 = zs[j + 1], p = P.find((r) => x0 >= r.x && x1 <= r.x + (r.nx - 1) * r.s && z0 >= r.z && z1 <= r.z + (r.nz - 1) * r.s); if (!p) { quad(x0, z0, x1, z1, false); continue; } const st = p.s > 4 ? p.s * 2 : 12; for (let x = x0; x < x1; x += st) for (let z = z0; z < z1; z += st) quad(x, z, Math.min(x1, x + st), Math.min(z1, z + st), true); }
-    const geo = g.geo(); if (P.length) { geo.computeVertexNormals(); } const m = lit(new THREE.MeshStandardMaterial({ map, roughness: 1 }), {}), f = m.onBeforeCompile; this.tx = Math.floor(X0 / T) - 1; this.tz = Math.floor(Z0 / T) - 1; const nx = Math.ceil(X1 / T) + 1 - this.tx, nz = Math.ceil(Z1 / T) + 1 - this.tz; this.have = new THREE.DataTexture(new Uint8Array(nx * nz * 4), nx, nz); this.have.needsUpdate = true; this.T = T;
-    m.onBeforeCompile = (sh, r) => { f.call(m, sh, r); sh.uniforms.haveT = { value: this.have }; sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec2 vLand;\nvoid main() {\nvLand=position.xz;'); sh.fragmentShader = sh.fragmentShader.replace('void main() {', `varying vec2 vLand; uniform sampler2D haveT;\nvoid main() {\nif(texelFetch(haveT,ivec2(floor(vLand/${T.toFixed(1)}))-ivec2(${this.tx},${this.tz}),0).r>.5) discard;`); }; m.customProgramCacheKey = () => 'land';
-    const o = new THREE.Mesh(geo, m); o.matrixAutoUpdate = false; o.frustumCulled = false; this.group.add(o);
+    yield; const geo = g.geo(); if (P.length) { geo.computeVertexNormals(); } yield; const m = lit(new THREE.MeshStandardMaterial({ map, roughness: 1 }), {}), f = m.onBeforeCompile; this.tx = Math.floor(X0 / T) - 1; this.tz = Math.floor(Z0 / T) - 1; const nx = Math.ceil(X1 / T) + 1 - this.tx, nz = Math.ceil(Z1 / T) + 1 - this.tz; this.have = new THREE.DataTexture(new Uint8Array(nx * nz * 4), nx, nz); this.have.needsUpdate = true; this.T = T;
+    m.onBeforeCompile = (sh, r) => { f.call(m, sh, r); sh.uniforms.haveT = { value: this.have }; sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec2 vLand;\nvoid main() {\nvLand=position.xz;'); sh.fragmentShader = sh.fragmentShader.replace('void main() {', `varying vec2 vLand; uniform sampler2D haveT;\nvoid main() {\nif(texelFetch(haveT,ivec2(floor(vLand/${T.toFixed(1)}))-ivec2(${this.tx},${this.tz}),0).r>.5) discard;`); }; m.customProgramCacheKey = key('land');
+    const o = new THREE.Mesh(geo, m); o.matrixAutoUpdate = false; o.frustumCulled = false; o.renderOrder = 12; this.group.add(o);
   }
   private have!: THREE.DataTexture; private tx = 0; private tz = 0; private T = 96;
   /** Say which squares of ground have their detailed version. */

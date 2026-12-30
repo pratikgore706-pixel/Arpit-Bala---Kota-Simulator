@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { hex, rng } from './geo';
 import { G, Painted, lit, thin } from '../gfx/shared';
+import { key } from '../gfx/lean';
+import { type Steps } from '../gfx/slices';
 import type { City } from './city';
 import * as K from './kit';
 
@@ -12,7 +14,7 @@ function peaks(city: City): Peak[] {
   const p = city.relief.list[0], all: Peak[] = [], out: Peak[] = []; if (!p) return out; for (let j = 2; j < p.nz - 2; j++) for (let i = 2; i < p.nx - 2; i++) { const v = p.h[j * p.nx + i]; if (v < 3.4) continue; let top = true; for (let a = -2; a <= 2 && top; a++) for (let b = -2; b <= 2; b++) if (p.h[(j + b) * p.nx + i + a] > v) { top = false; break; } if (top) all.push({ x: p.x + i * p.s, z: p.z + j * p.s, h: v }); }
   for (const q of all.sort((a, b) => b.h - a.h)) if (out.every((o) => Math.hypot(o.x - q.x, o.z - q.z) > 48) && city.reserved.every((o) => Math.hypot(o.x - q.x, o.z - q.z) > o.r + 9)) out.push(q); return out;
 }
-export function hilltops(city: City) {
+export function* hilltops(city: City): Steps {
   const k = K.kit(), g = new THREE.Group(), R = rng(515), P = peaks(city), y = (x: number, z: number) => city.lift(x, z), dirs = Array.from({ length: 24 }, (_, i) => (i / 24) * 6.2832);
   /** Stone steps straight down to the nearest level ground, with bushes and flowers on both sides. */
   const steps = (p: Peak, r0: number, w: number) => {
@@ -22,8 +24,8 @@ export function hilltops(city: City) {
   };
   const floor = (p: Peak, r: number, c: number[]) => { let lo = 1e9; for (const a of dirs) lo = Math.min(lo, y(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r)); k.stone.cyl(p.x, lo - 0.6, p.h + 0.07, p.z, r + 0.12, r, 28, c); };
   const bench = (x: number, z: number, a: number, h: number) => { const [r, f] = K.dir(a), o = [x, h, z]; for (const q of [-0.75, 0.75]) k.metal.box(o, r, f, q - 0.03, q + 0.03, 0, 0.46, -0.22, 0.22, IRON); for (let i = 0; i < 4; i++) k.flat.box(o, r, f, -0.95, 0.95, 0.44, 0.475, -0.24 + i * 0.125, -0.14 + i * 0.125, WOOD); for (let i = 0; i < 3; i++) k.flat.box(o, r, f, -0.95, 0.95, 0.58 + i * 0.13, 0.68 + i * 0.13, -0.27 - i * 0.02, -0.24 - i * 0.02, WOOD); city.addCircle(x, z, 0.55); };
-  P.slice(0, 8).forEach((p, i) => {
-    const kind = [0, 1, 2, 3, 0, 3, 0, 3][i];
+  for (const [i, p] of P.slice(0, 8).entries()) {
+    yield; const kind = [0, 1, 2, 3, 0, 3, 0, 3][i];
     if (kind === 0) { // pavilion with eight pillars
       floor(p, 3.6, SAND); K.chhatri(k, k.stone, p.x, p.h + 0.06, p.z, 2.7, 3.3, RED, SAND, 8); const a = steps(p, 3.7, 2.2); for (const q of [1.2, 2.6, 3.7, 5]) bench(p.x + Math.cos(a + q) * 1.55, p.z + Math.sin(a + q) * 1.55, a + q + Math.PI / 2, p.h + 0.07); for (let j = 0; j < 8; j++) { const e = ((j + 0.5) / 8) * 6.2832; city.addCircle(p.x + Math.cos(e) * 2.3, p.z + Math.sin(e) * 2.3, 0.26); }
     } else if (kind === 1) { // KOTA with a heart, to be seen from the lake
@@ -39,14 +41,14 @@ export function hilltops(city: City) {
       floor(p, 4, SAND); const a = steps(p, 4.1, 2); for (let j = 0; j < 30; j++) { const e = a + 0.36 + (j / 29) * (6.2832 - 0.72), n = a + 0.36 + ((j + 1) / 29) * (6.2832 - 0.72), A = [p.x + Math.cos(e) * 3.85, p.h, p.z + Math.sin(e) * 3.85], B = [p.x + Math.cos(n) * 3.85, p.h, p.z + Math.sin(n) * 3.85]; k.metal.cyl(A[0], p.h, p.h + 1.05, A[2], 0.03, 0.03, 6, IRON); if (j < 29) for (const h of [0.35, 0.7, 1.05]) k.metal.tube([A[0], A[1] + h, A[2]], [B[0], B[1] + h, B[2]], h > 1 ? 0.035 : 0.018, IRON, 5); city.addCircle(A[0], A[2], 0.3); } for (const q of [1.7, 3.14, 4.6]) bench(p.x + Math.cos(a + q) * 2.6, p.z + Math.sin(a + q) * 2.6, a + q + Math.PI / 2, p.h + 0.07);
       const t = a + 2.4, x = p.x + Math.cos(t) * 3.2, z = p.z + Math.sin(t) * 3.2; k.metal.cyl(x, p.h, p.h + 1.15, z, 0.06, 0.06, 8, hex('#2f5f8c')); k.metal.tube([x - Math.cos(t) * 0.3, p.h + 1.2, z - Math.sin(t) * 0.3], [x + Math.cos(t) * 0.35, p.h + 1.36, z + Math.sin(t) * 0.35], 0.11, hex('#2f5f8c'), 10);
     }
-  });
+  }
   // shrubs in loose groups over the other slopes
-  const p0 = city.relief.list[0]; if (p0) for (let i = 0; i < 260; i++) { const x = p0.x + R() * (p0.nx - 1) * p0.s, z = p0.z + R() * (p0.nz - 1) * p0.s, h = y(x, z); if (h < 0.7 || P.slice(0, 8).some((q) => Math.hypot(q.x - x, q.z - z) < 7)) continue; const n = 1 + Math.floor(R() * 4), b = R() < 0.4; for (let j = 0; j < n; j++) { const X = x + (R() - 0.5) * 3.4, Z = z + (R() - 0.5) * 3.4; if (city.lawn?.on(X, Z) !== false) city.plant(b ? 'boug' : 'bush', X, Z, 0.8 + R() * 0.7); } }
-  const M = K.kitMats(city.mats); for (const n of ['stone', 'flat', 'metal', 'warm'] as const) for (const b of k[n].cut(144)) { const o = new THREE.Mesh(b.geo(), M[n]); o.castShadow = o.receiveShadow = true; o.matrixAutoUpdate = false; g.add(o); } city.root.add(g);
+  const p0 = city.relief.list[0]; if (p0) for (let i = 0; i < 260; i++) { if (i % 20 === 0) yield; const x = p0.x + R() * (p0.nx - 1) * p0.s, z = p0.z + R() * (p0.nz - 1) * p0.s, h = y(x, z); if (h < 0.7 || P.slice(0, 8).some((q) => Math.hypot(q.x - x, q.z - z) < 7)) continue; const n = 1 + Math.floor(R() * 4), b = R() < 0.4; for (let j = 0; j < n; j++) { const X = x + (R() - 0.5) * 3.4, Z = z + (R() - 0.5) * 3.4; if (city.lawn?.on(X, Z) !== false) city.plant(b ? 'boug' : 'bush', X, Z, 0.8 + R() * 0.7); } }
+  const M = K.kitMats(city.mats); for (const n of ['stone', 'flat', 'metal', 'warm'] as const) for (const b of k[n].cut(144)) { yield; const o = new THREE.Mesh(b.geo(), M[n]); o.castShadow = o.receiveShadow = true; o.matrixAutoUpdate = false; g.add(o); } city.root.add(g);
 }
 /** The tricolour on its tall pole, moving in the wind. */
 export function flag(g: THREE.Group, x: number, y: number, z: number, w = 6, h = 4) {
   const c = document.createElement('canvas'); c.width = 384; c.height = 256; const q = c.getContext('2d')!; [['#ff8a1f', 0], ['#ffffff', 85.3], ['#0f8a1c', 170.7]].forEach(([k, t]) => { q.fillStyle = k as string; q.fillRect(0, t as number, 384, 86); }); q.strokeStyle = '#0a2a8a'; q.lineWidth = 4; q.beginPath(); q.arc(192, 128, 36, 0, 7); q.stroke(); q.lineWidth = 1.6; for (let i = 0; i < 24; i++) { const a = (i / 24) * 6.2832; q.beginPath(); q.moveTo(192, 128); q.lineTo(192 + Math.cos(a) * 36, 128 + Math.sin(a) * 36); q.stroke(); }
-  const t = new Painted(thin(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const m = lit(new THREE.MeshStandardMaterial({ map: t, side: THREE.DoubleSide, roughness: 0.8 }), {}), f = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { f.call(m, s, r); s.uniforms.fT = G.time; s.vertexShader = s.vertexShader.replace('void main() {', 'uniform float fT;\nvoid main() {').replace('#include <begin_vertex>', `#include <begin_vertex>\n{ float k=position.x/${w.toFixed(1)}; transformed.z+=(sin(position.x*1.7-fT*4.2+position.y*.4)*.34+sin(position.x*3.1-fT*6.7)*.12)*k; transformed.y-=k*k*.55+sin(position.x*1.7-fT*4.2)*.07*k; }`); }; m.customProgramCacheKey = () => 'flag' + w;
+  const t = new Painted(thin(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const m = lit(new THREE.MeshStandardMaterial({ map: t, side: THREE.DoubleSide, roughness: 0.8 }), {}), f = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { f.call(m, s, r); s.uniforms.fT = G.time; s.vertexShader = s.vertexShader.replace('void main() {', 'uniform float fT;\nvoid main() {').replace('#include <begin_vertex>', `#include <begin_vertex>\n{ float k=position.x/${w.toFixed(1)}; transformed.z+=(sin(position.x*1.7-fT*4.2+position.y*.4)*.34+sin(position.x*3.1-fT*6.7)*.12)*k; transformed.y-=k*k*.55+sin(position.x*1.7-fT*4.2)*.07*k; }`); }; m.customProgramCacheKey = key('flag' + w);
   const geo = new THREE.PlaneGeometry(w, h, 24, 6); geo.translate(w / 2 + 0.1, -h / 2, 0); const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.y = 0.5; o.castShadow = true; g.add(o);
 }

@@ -1,7 +1,10 @@
 import * as THREE from 'three';
+import { stage } from './arena';
 import { beam, cone, fixed } from './beam';
 import { G, letGo, makeNoise, thin } from './shared';
+import { air, lean, sunAt } from './lean';
 import { LightGrid, type Lamp } from './lightgrid';
+import { photo } from './pics';
 import { Post } from './post';
 import { Prep } from './prep';
 import { Sky } from '../world/sky';
@@ -17,18 +20,18 @@ const kin = (q: Quality) => ({ lite: 0, low: 1, medium: 2, high: 2 })[q];
 /** Renderer, sky, city and light, plus the frame itself. */
 export class Engine {
   r: THREE.WebGLRenderer; scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(58, 1, 0.08, 1200); grid!: LightGrid; post!: Post; sky!: Sky; city = new City(); quality: Quality = 'high'; /** what was asked for. `quality` follows as soon as its shaders are there */ want: Quality = 'high'; time = 0; extra: Lamp[] = []; /** lamps of the landmark the player is at */ far: Lamp[] = []; mirrorY = 0.02; water = false;
-  private refl?: THREE.WebGLRenderTarget; private rcam = new THREE.PerspectiveCamera(); private tl = new THREE.TextureLoader(); spot = new THREE.SpotLight(0xffaa66, 0, 26, cone, 0.5, 1.6); private spotLamp: Lamp | null = null; private aniso = 4; private nth = 0; prep = new Prep(this); dprScale = 1; sized = false; touch = false; hideInRefl: THREE.Object3D[] = [];
+  private refl?: THREE.WebGLRenderTarget; private rcam = new THREE.PerspectiveCamera(); spot = new THREE.SpotLight(0xffaa66, 0, 26, cone, 0.5, 1.6); private spotLamp: Lamp | null = null; private aniso = 4; private nth = 0; prep = new Prep(this); dprScale = 1; sized = false; touch = false; hideInRefl: THREE.Object3D[] = [];
   /** soft light beside the camera in close-ups, so faces read against the street */
   key = new THREE.PointLight(0xffd2a0, 0, 4.5, 1.6); /** the bulb of the tapri. These are all the lamps three.js knows about: with one more or less, every shader would have to be made again */ bulb = new THREE.PointLight(0xffb066, 4, 9, 1.8);
   constructor(canvas: HTMLCanvasElement) {
     this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false }); this.r.outputColorSpace = THREE.LinearSRGBColorSpace; this.r.shadowMap.enabled = true; G.small = (navigator as { deviceMemory?: number }).deviceMemory! <= 4; this.r.shadowMap.type = THREE.PCFShadowMap; this.r.info.autoReset = false; this.aniso = Math.min(8, this.r.capabilities.getMaxAnisotropy());
-    fixed(this.scene); for (const l of [this.key, this.bulb]) { l.position.set(0, -50, 0); this.scene.add(l); } this.cam.layers.enable(1); G.noise.value = makeNoise(); this.grid = new LightGrid(); this.post = new Post(this.r); this.sky = new Sky(this.r, this.scene); this.spot.castShadow = true; this.spot.shadow.mapSize.set(1024, 1024); this.spot.shadow.bias = -0.002; this.spot.shadow.normalBias = 0.03; this.spot.shadow.camera.near = 0.3; this.scene.add(this.spot, this.spot.target); beam.sun = this.sky.sun.shadow.getFrustum(); beam.lamp = this.spot.shadow.getFrustum();
+    fixed(this.scene); stage.init(this.r, this.scene); for (const l of [this.key, this.bulb]) { l.position.set(0, -50, 0); this.scene.add(l); } this.cam.layers.enable(1); G.noise.value = makeNoise(); this.grid = new LightGrid(); this.post = new Post(this.r); this.sky = new Sky(this.r, this.scene); this.spot.castShadow = true; this.spot.shadow.mapSize.set(1024, 1024); this.spot.shadow.bias = -0.002; this.spot.shadow.normalBias = 0.03; this.spot.shadow.camera.near = 0.3; this.scene.add(this.spot, this.spot.target); beam.sun = this.sky.sun.shadow.getFrustum(); beam.lamp = this.spot.shadow.getFrustum();
     // things on layer 1 are too small or far to show in a wet road, but their shadows, made during the mirror pass, are still needed
-    for (const s of [this.sky.sun.shadow, this.spot.shadow] as THREE.LightShadow[]) { const up = s.updateMatrices.bind(s); s.updateMatrices = (l: THREE.Light) => { this.rcam.layers.enable(1); up(l); }; }
+    for (const s of [this.sky.sun.shadow, this.spot.shadow] as THREE.LightShadow[]) { const up = s.updateMatrices.bind(s); s.updateMatrices = (l: THREE.Light) => { this.rcam.layers.enable(1); up(l); if (s === this.sky.sun.shadow) sunAt(s.matrix); }; }
   }
   private pics = new Map<string, THREE.Texture>();
   /** A photo from public/tex. Asking twice gives the same one. */
-  tex = (n: string, rep = true, srgb = true) => { const key = `${n} ${rep} ${srgb}`, had = this.pics.get(key); if (had) return had; /* a canvas would lose the colour under see-through parts */ const t = this.tl.load(`tex/${n}.webp`, (v) => { if (n !== 'leaves') (v as THREE.Texture).image = thin(v.image as HTMLImageElement); }); t.onUpdate = letGo; this.pics.set(key, t); if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = this.aniso; return t; };
+  tex = (n: string, rep = true, srgb = true) => { const key = `${n} ${rep} ${srgb}`, had = this.pics.get(key); if (had) return had; /* a canvas would lose the colour under see-through parts */ const url = `tex/${n}.webp`, t = new THREE.Texture(), put = (i: ImageBitmap | HTMLImageElement | HTMLCanvasElement) => { t.image = i; t.needsUpdate = true; }; void photo(url, G.small && n !== 'leaves' ? 1024 : 0, true).then((i) => { if (i) put(i); else new THREE.ImageLoader().load(url, (v) => put(n === 'leaves' ? v : thin(v))); }); t.onUpdate = letGo; this.pics.set(key, t); if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = this.aniso; return t; };
   async load() { const map = this.city.load(this.tex); /* while the map is on its way: the light of the sky, which every shader has to know about */ this.sky.update(new THREE.Vector3()); await map; this.scene.add(this.city.root); }
   /** During the game the shaders of the new quality are made first, while the old ones are still in use. All of them at once, in the next picture, would stop it for many seconds. */
   setQuality(q: Quality) {
@@ -36,7 +39,7 @@ export class Engine {
     this.look(q, false); this.prep.again(() => this.turn(q, false)); this.look(was, rooms); this.prep.settle();
   }
   /** All that the choice of a shader depends on. */
-  private look(q: Quality, rooms: boolean) { const lite = q === 'lite'; this.city.lite = lite; this.city.plain(lite); this.city.furnish(rooms); this.spot.castShadow = kin(q) > 1; }
+  private look(q: Quality, rooms: boolean) { const lite = q === 'lite'; lean(kin(q) < 2); this.city.lite = lite; this.city.plain(lite); this.city.furnish(rooms); this.spot.castShadow = kin(q) > 1; }
   private turn(q: Quality, rooms: boolean) { this.quality = q; const s = Q[q], lite = q === 'lite'; this.look(q, rooms); this.prep.windows(!lite); Character.scale = lite ? 1.9 : 1; this.city.range = s.range; this.city.detail = s.detail; this.sky.sun.shadow.mapSize.set(s.shadow, s.shadow); this.sky.sun.shadow.map?.dispose(); (this.sky.sun.shadow as any).map = null; this.resize(); }
   resize(w = innerWidth, h = innerHeight) { this.sized = true; const s = Q[this.quality], d = Math.min(devicePixelRatio || 1, this.touch ? s.dpr + 0.5 : s.dpr) * this.dprScale; this.r.setPixelRatio(d); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); const W = Math.max(2, Math.floor(w * d)), H = Math.max(2, Math.floor(h * d)); this.post.resize(W, H, s.msaa, s.ao, this.quality === 'lite'); G.res.value.set(W, H); this.refl?.dispose(); this.refl = undefined; if (s.refl) this.refl = new THREE.WebGLRenderTarget(Math.floor(W * s.refl), Math.floor(H * s.refl), { type: THREE.HalfFloatType }); G.refl.value = this.refl?.texture ?? null; }
   /** one frame; focus is the player */
@@ -50,7 +53,7 @@ export class Engine {
     this.grid.render(r, [...this.extra, ...this.far, ...this.city.lamps], focus.x, focus.z, this.sky.night, this.time);
     this.cam.updateMatrixWorld(); this.city.cull(this.cam, focus.x, focus.z);
     const pool = this.water ? null : this.city.pool, mirror = this.refl && (this.water || pool !== null || G.wet.value > 0.1); G.reflOn.value = 0; const sc = r.shadowMap; this.nth = (this.nth + 1) % 6; sc.autoUpdate = this.quality !== 'lite' || this.nth % 3 === 0; /* moonlight is faint: its shadows may be a frame old */ this.sky.sun.shadow.autoUpdate = this.quality === 'lite' || this.sky.night < 0.6 || this.nth % 2 === 0;
-    if (mirror) this.mirror(pool ?? this.mirrorY); G.reflOn.value = mirror ? 1 : 0; r.setRenderTarget(this.post.scene); r.clear(); this.scene.matrixWorldAutoUpdate = !mirror; /* nothing has moved since the mirror */ r.render(this.scene, this.cam); this.scene.matrixWorldAutoUpdate = true; this.post.render(this.cam, this.time); this.prep.step();
+    if (mirror) this.mirror(pool ?? this.mirrorY); G.reflOn.value = mirror ? 1 : 0; if (G.lean) air(this.scene, this.sky.sun, this.sky.hemi, this.spot, this.key, this.bulb); r.setRenderTarget(this.post.scene); r.clear(); this.scene.matrixWorldAutoUpdate = !mirror; /* nothing has moved since the mirror */ r.render(this.scene, this.cam); this.scene.matrixWorldAutoUpdate = true; this.post.render(this.cam, this.time); this.prep.step();
   }
   /** A flame close by, not in the scene: a lamp of its own would have every shader made again, which stops the game for seconds. So the light for faces moves there while it burns. */
   flame: THREE.PointLight | null = null; private burn = 0; private soft = this.key.clone();

@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import { boardMat, FB, FH, FK, FR, fit, NEON, paintMask, PAINTED, SignBuf } from '../gfx/board';
-import { Painted, thin } from '../gfx/shared';
+import { Painted, sheet } from '../gfx/shared';
 import { hex } from './geo';
 
 /** All painted textures: signboards, hoardings, windows, railings and shop interiors. Everything is drawn here, coaching brands are changed on purpose. Real shop and hostel names are painted in boards.ts. */
 export const FONT = FH; let sd = 5; const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
 const pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)];
-const cv = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')!] as const; };
-export const tex = (c: HTMLCanvasElement, srgb = true, aniso = 8, whole = false) => { const t = new Painted(whole ? c : thin(c)); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; return t; };
+/** Painting takes a while, so there is a break after each part. */
+type Painting = Generator<void, THREE.Texture>;
+export const tex = (c: HTMLCanvasElement, srgb = true, aniso = 8) => { const t = new Painted(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; return t; };
 
 export type SignKind = 'hostel' | 'coaching' | 'hotel' | 'food' | 'cafe' | 'gym' | 'medical' | 'hospital' | 'books' | 'kirana' | 'salon' | 'bank' | 'temple' | 'mobile' | 'cloth' | 'police' | 'mess' | 'xerox' | 'kachori' | 'shop';
 // [kind, big line, small line, background, ink, style]
@@ -33,8 +34,8 @@ export const SIGN_COLS = 4, SIGN_ROWS = 20;
 export const signNamed = (n?: string) => (n ? SIGNS.findIndex((s) => s[1] === n) : -1);
 
 /** Stock boards for places without a name of their own, all on one sheet. */
-export function signMat() {
-  const W = 512, H = 128, [c, g] = cv(W * SIGN_COLS, H * SIGN_ROWS); SIGNS.slice(0, SIGN_COLS * SIGN_ROWS).forEach(([, a, b, , , st], i) => { g.save(); g.translate((i % SIGN_COLS) * W, Math.floor(i / SIGN_COLS) * H); paintMask(g, W, H, a, b, st, i); g.restore(); });
+export function* signMat(): Generator<void, THREE.Material> {
+  const W = 512, H = 128, [c, g] = sheet(W * SIGN_COLS, H * SIGN_ROWS); for (const [i, [, a, b, , , st]] of SIGNS.slice(0, SIGN_COLS * SIGN_ROWS).entries()) { if (i % 4 === 0) yield; g.save(); g.translate((i % SIGN_COLS) * W, Math.floor(i / SIGN_COLS) * H); paintMask(g, W, H, a, b, st, i); g.restore(); } yield;
   return boardMat(tex(c, false), W * SIGN_COLS);
 }
 export class StockBuf extends SignBuf {
@@ -45,23 +46,24 @@ const BANNERS: [string, string, string, string, string][] = [
   ['AIR 1, 2, 3...', 'Sab humare hi hain. Photo mat maango.', 'AILAAN RESULT 2026', '#0f7a3c', '#ffea00'], ['PHASE-2 BATCH', 'Phase-1 miss kiya? Achha kiya.', 'RIZZONANCE', '#d84315', '#fff'], ['RUKO MAT!', 'Loose Motion Classes · Admissions open', '100% flow rate', '#0d47a1', '#ffeb3b'], ['TO-LET', 'Only vegetarian, bachelor, silent, invisible', '98XXX XXX07', '#fff8e1', '#b71c1c'],
   ['TOOFAN', 'Yeh ad nahi hai. Yeh warning hai.', 'धूम्रपान स्वास्थ्य के लिए हानिकारक है', '#3b0a0a', '#ffcc80'], ['DUMMY SCHOOL', 'Attendance hum sambhal lenge', 'CBSE se shayad affiliated', '#4a148c', '#fff'], ['REELBAAZ', 'Bas ek reel... phir padhunga', '3 ghante baad', '#111', '#ff4081'], ['CHETNA 125', 'Petrol nahi, papa ka paisa jalta hai', 'EMI ₹1,999', '#01579b', '#fff'],
 ];
-export function bannerAtlas() {
-  const W = 512, H = 256, [c, g] = cv(W * 4, H * 2);
-  BANNERS.forEach(([a, b, d, bg, ink], i) => {
+export function* bannerAtlas(): Painting {
+  const W = 512, H = 256, [c, g] = sheet(W * 4, H * 2);
+  for (const [i, [a, b, d, bg, ink]] of BANNERS.entries()) {
+    yield;
     const x = (i % 4) * W, y = (i >> 2) * H; g.save(); g.translate(x, y); g.beginPath(); g.rect(0, 0, W, H); g.clip(); g.fillStyle = bg; g.fillRect(0, 0, W, H);
     for (let k = 0; k < 9; k++) { g.fillStyle = `rgba(255,255,255,${.03 + rnd() * .05})`; g.beginPath(); g.moveTo(W * .75, H * .4); const q = k * .7; g.lineTo(W * .75 + Math.cos(q) * 700, H * .4 + Math.sin(q) * 700); g.lineTo(W * .75 + Math.cos(q + .3) * 700, H * .4 + Math.sin(q + .3) * 700); g.fill(); }
     if (i === 0 || i === 1 || i === 2) for (let k = 0; k < 4; k++) { const px = 320 + k * 48, py = 60 + (k % 2) * 62; g.fillStyle = '#fff'; g.beginPath(); g.arc(px, py, 27, 0, 7); g.fill(); g.fillStyle = pick(['#8d5a3b', '#a56b46', '#6f452c']); g.beginPath(); g.arc(px, py - 3, 12, 0, 7); g.fill(); g.beginPath(); g.ellipse(px, py + 22, 19, 13, 0, 3.14, 0); g.fillStyle = bg; g.fill(); g.fillStyle = '#1b1310'; g.beginPath(); g.arc(px, py - 7, 13, 3.14, 0); g.fill(); g.fillStyle = '#111'; g.font = `700 14px ${FB}`; g.textAlign = 'center'; g.fillText('AIR ' + pick(['1', '7', '42', '??', '9999']), px, py + 42); }
     if (i === 4) { g.fillStyle = '#eee'; g.save(); g.translate(400, 100); g.rotate(-.4); g.fillRect(-70, -9, 110, 18); g.fillStyle = '#d98b3a'; g.fillRect(-105, -9, 36, 18); g.fillStyle = '#ff5722'; g.fillRect(40, -9, 9, 18); g.restore(); }
     if (i === 7) { g.strokeStyle = '#fff'; g.lineWidth = 7; g.beginPath(); g.arc(360, 150, 26, 0, 7); g.moveTo(476, 150); g.arc(450, 150, 26, 0, 7); g.moveTo(360, 150); g.lineTo(400, 120); g.lineTo(440, 120); g.lineTo(450, 150); g.moveTo(430, 120); g.lineTo(425, 78); g.stroke(); }
     g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = ink; fit(g, a, 22, 72, i < 3 ? 280 : i === 4 || i === 7 ? 300 : 460, 92, FB, '800'); g.fillStyle = i === 3 ? '#222' : '#fff'; fit(g, b, 24, 148, i < 3 || i === 7 ? 290 : 460, 30, FB, '700'); g.fillStyle = ink; g.fillRect(0, H - 48, W, 48); g.fillStyle = bg; fit(g, d, 24, H - 22, W - 48, 32, FK, '700'); g.restore();
-  });
-  g.globalAlpha = .08; for (let k = 0; k < 300; k++) { g.fillStyle = pick(['#000', '#5b4326']); g.fillRect(rnd() * c.width, rnd() * c.height, 1 + rnd() * 3, rnd() * 70); }
+  }
+  g.globalAlpha = .08; for (let k = 0; k < 300; k++) { g.fillStyle = pick(['#000', '#5b4326']); g.fillRect(rnd() * W * 4, rnd() * H * 2, 1 + rnd() * 3, rnd() * 70); }
   return tex(c);
 }
 
 /** 4x4 cells. Cells 0-7 dark windows, 8-15 the lit ones (emissive). */
 export function windowAtlas() {
-  const S = 256, [c, g] = cv(S * 4, S * 4), [e, f] = cv(S * 4, S * 4); f.fillStyle = '#000'; f.fillRect(0, 0, e.width, e.height);
+  const S = 256, [c, g] = sheet(S * 4, S * 4), [e, f] = sheet(S * 4, S * 4); f.fillStyle = '#000'; f.fillRect(0, 0, S * 4, S * 4);
   const frames = ['#5b4634', '#8c8f92', '#7a2e1d', '#2f4a45', '#a39a8a', '#4b3a2c', '#6d7378', '#35506b'];
   for (let i = 0; i < 16; i++) {
     const x = (i % 4) * S, y = (i >> 2) * S, on = i >= 8, k = i % 8, door = k === 3 || k === 6; g.save(); g.translate(x, y); f.save(); f.translate(x, y);
@@ -86,7 +88,7 @@ export function windowAtlas() {
 
 /** 4x2 railing and grill designs with alpha. */
 export function railAtlas() {
-  const S = 256, [c, g] = cv(S * 4, S * 2); g.lineCap = 'round';
+  const S = 256, [c, g] = sheet(S * 4, S * 2); g.lineCap = 'round';
   for (let i = 0; i < 8; i++) {
     g.save(); g.beginPath(); g.rect((i % 4) * S, (i >> 2) * S, S, S); g.clip(); g.translate((i % 4) * S, (i >> 2) * S); g.strokeStyle = g.fillStyle = ['#2b2724', '#7f8386', '#3a2a20', '#d8d2c4', '#1f3a4a', '#6b2b1c', '#2e2e2e', '#9a7b32'][i]; g.lineWidth = 7;
     const v = (n: number, y0 = 0, y1 = S) => { for (let k = 0; k < n; k++) { const x = (k + .5) * S / n; g.beginPath(); g.moveTo(x, y0); g.lineTo(x, y1); g.stroke(); } }, h = (y: number, lw = 10) => { g.fillRect(0, y - lw / 2, S, lw); };
@@ -100,13 +102,13 @@ export function railAtlas() {
 
 /** 4x4 shop interiors seen from the street. */
 export const INTERIOR: Record<string, number> = { kirana: 0, food: 1, books: 2, medical: 3, mobile: 4, cloth: 5, salon: 6, cafe: 7, xerox: 8, mess: 9, gym: 10, shop: 11, kachori: 12, bank: 13, hostel: 14, coaching: 15 };
-export function interiorAtlas() {
-  const S = 256, [c, g] = cv(S * 4, S * 4);
+export function* interiorAtlas(): Painting {
+  const S = 256, [c, g] = sheet(S * 4, S * 4);
   const shelf = (cols: string[], rows: number, w0: number, w1: number) => { for (let r = 0; r < rows; r++) { const y = 26 + r * (170 / rows), h = 170 / rows - 8; g.fillStyle = '#5a4634'; g.fillRect(0, y + h, S, 5); for (let x = 4; x < S - 6;) { const w = w0 + rnd() * (w1 - w0), hh = h * (.6 + .4 * rnd()); g.fillStyle = pick(cols); g.fillRect(x, y + h - hh, w - 1.5, hh); g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(x + 2, y + h - hh * .7, w - 6, hh * .2); x += w; } } };
   const counter = (col: string) => { g.fillStyle = col; g.fillRect(0, 200, S, 56); g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(0, 200, S, 5); };
   const wall = ['#d9d2bd', '#c9b78f', '#cfd8d4', '#e6efec', '#c9d6e6', '#e3d5dc', '#bfd5d8', '#a5815d', '#ddd6b0', '#cdd3ae', '#4a4a50', '#cbbfa8', '#e0c08a', '#dfe5ec', '#cdbf9f', '#d5e3d8'];
   for (let i = 0; i < 16; i++) {
-    g.save(); g.beginPath(); g.rect((i % 4) * S, (i >> 2) * S, S, S); g.clip(); g.translate((i % 4) * S, (i >> 2) * S); g.fillStyle = wall[i]; g.fillRect(0, 0, S, S);
+    yield; g.save(); g.beginPath(); g.rect((i % 4) * S, (i >> 2) * S, S, S); g.clip(); g.translate((i % 4) * S, (i >> 2) * S); g.fillStyle = wall[i]; g.fillRect(0, 0, S, S);
     const bright = ['#d32f2f', '#fbc02d', '#1976d2', '#388e3c', '#f57c00', '#7b1fa2', '#fff', '#00838f'];
     if (i === 0) { shelf(bright, 5, 8, 18); counter('#7a4a2a'); } if (i === 1) { shelf(['#cfd8dc', '#90a4ae', '#b0bec5'], 2, 20, 40); counter('#8d8d8d'); g.fillStyle = '#ff8f00'; g.fillRect(140, 184, 60, 18); }
     if (i === 2) { shelf(['#b71c1c', '#0d47a1', '#1b5e20', '#f9a825', '#4a148c', '#eee'], 5, 5, 10); counter('#5d4037'); } if (i === 3) { shelf(['#fff', '#e3f2fd', '#ffcdd2', '#c8e6c9', '#fff9c4'], 6, 7, 14); counter('#e0e0e0'); g.fillStyle = '#c62828'; g.fillRect(112, 6, 32, 10); g.fillRect(123, -4, 10, 30); }
@@ -126,13 +128,13 @@ const ADS: [string, string, string, string, string][] = [
   ['बाबा सीमेंट', 'दीवार भी पास, बेटा भी पास', '#b5312a', '#ffffff', 'dot'], ['AILAAN', 'Yahan peshab karna mana hai. AIR 1 bhi nahi.', '#0f7a3c', '#ffffff', 'dot'], ['TOOFAN AGARBATTI', 'Sutte ki badbu ka ek hi ilaaj', '#5a2a82', '#ffd54a', 'leaf'], ['खानदानी शफाखाना', 'दादा से चला आ रहा है (इलाज जारी है)', '#e9e2c9', '#b0231c', 'dot'],
 ];
 /** Hand-painted adverts for blank house walls, faded and chipped. */
-export function wallAdAtlas() {
-  const W = 512, H = 256, [c, g] = cv(W * 2, H * 4);
-  ADS.forEach(([a, b, bg, ink, ic], i) => {
-    g.save(); g.translate((i % 2) * W, (i >> 1) * H); g.beginPath(); g.rect(0, 0, W, H); g.clip(); g.fillStyle = bg; g.fillRect(7, 7, W - 14, H - 14); g.strokeStyle = ink; g.lineWidth = 6; g.strokeRect(20, 20, W - 40, H - 40); g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle';
+export function* wallAdAtlas(): Painting {
+  const W = 512, H = 256, [c, g] = sheet(W * 2, H * 4);
+  for (const [i, [a, b, bg, ink, ic]] of ADS.entries()) {
+    yield; g.save(); g.translate((i % 2) * W, (i >> 1) * H); g.beginPath(); g.rect(0, 0, W, H); g.clip(); g.fillStyle = bg; g.fillRect(7, 7, W - 14, H - 14); g.strokeStyle = ink; g.lineWidth = 6; g.strokeRect(20, 20, W - 40, H - 40); g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle';
     if (ic === 'elephant') { g.beginPath(); g.ellipse(82, 122, 36, 27, 0, 0, 7); g.ellipse(118, 108, 19, 19, 0, 0, 7); g.fill(); g.fillRect(56, 130, 13, 38); g.fillRect(92, 130, 13, 38); g.lineWidth = 8; g.beginPath(); g.moveTo(134, 112); g.quadraticCurveTo(142, 140, 132, 158); g.stroke(); } else if (ic === 'leaf') { g.beginPath(); g.ellipse(82, 120, 18, 48, 0.5, 0, 7); g.fill(); g.lineWidth = 6; g.beginPath(); g.moveTo(104, 78); g.quadraticCurveTo(112, 60, 128, 62); g.stroke(); } else if (ic === 'grid') { g.strokeRect(50, 74, 76, 92); for (let k = 0; k < 6; k++) g.fillRect(58, 84 + k * 13, 60, 5); } else { g.beginPath(); g.arc(86, 120, 36, 0, 7); g.fill(); g.fillStyle = bg; g.font = `800 40px ${FB}`; g.fillText(a[0] === 'ग' ? '?' : '₹', 86, 124); g.fillStyle = ink; }
     fit(g, a, 312, 104, 330, 84, FB, '800'); fit(g, b, W / 2, 200, W - 76, 34, FH, '700');
     g.globalCompositeOperation = 'destination-out'; for (let k = 0; k < 260; k++) { g.globalAlpha = 0.25 + rnd() * 0.75; const r = rnd(), x = r < 0.5 ? rnd() * W : r < 0.75 ? rnd() * 22 : W - rnd() * 22, y = rnd() < 0.4 ? H - rnd() * 40 : rnd() * H; g.beginPath(); g.ellipse(x, y, 1 + rnd() * 7, 1 + rnd() * 4, rnd() * 3, 0, 7); g.fill(); } g.globalAlpha = 0.16; for (let k = 0; k < 60; k++) g.fillRect(rnd() * W, 0, 1 + rnd() * 5, H * rnd()); g.restore();
-  });
+  }
   return tex(c);
 }

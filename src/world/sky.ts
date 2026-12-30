@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { G } from '../gfx/shared';
 import { SKY } from '../gfx/window';
+import { asIs } from '../gfx/lean';
 
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const mix = (a: number[], b: number[], t: number) => a.map((v, i) => v + (b[i] - v) * t);
@@ -48,6 +49,6 @@ export class Sky {
   }  private inside(target: THREE.Vector3, o: { hemi: number; env: number; warm: number }) {
     this.night = 1; G.night.value = 1; this.sun.intensity = 0; this.sun.position.set(target.x, 100, target.z + 1); this.sun.target.position.set(target.x, 0, target.z); this.sun.target.updateMatrixWorld(); this.dome.position.copy(target); const w = o.warm;
     this.hemi.color.setRGB(1, 1 - 0.1 * w, 1 - 0.3 * w); this.hemi.groundColor.setRGB(0.95, 0.9 - 0.08 * w, 0.84 - 0.24 * w); this.hemi.intensity = o.hemi; this.u.zen.value.setRGB(0.02, 0.02, 0.03); this.u.hor.value.setRGB(0.04, 0.04, 0.05); this.u.sunC.value.setRGB(0, 0, 0); G.fogColor.value.setRGB(0.3, 0.28, 0.26); G.fogDensity.value = 0.0006;
-    this.roomEnv ??= this.pm.fromScene(new RoomEnvironment(), 0.04).texture; if (this.scene.environment !== this.roomEnv) this.scene.environment = this.roomEnv; this.scene.environmentIntensity = o.env; this.wasRoom = true;
+    this.roomEnv ??= asIs(() => this.pm.fromScene(new RoomEnvironment(), 0.04).texture); if (this.scene.environment !== this.roomEnv) this.scene.environment = this.roomEnv; this.scene.environmentIntensity = o.env; this.wasRoom = true;
   }
 }

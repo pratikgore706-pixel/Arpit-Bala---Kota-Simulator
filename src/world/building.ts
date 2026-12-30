@@ -20,8 +20,8 @@ export const newBufs = (): Bufs => { const skin = new SkinBuf(); return { ...vie
 const nowhere = new Nowhere(), none = Object.fromEntries([...Object.keys(SHEETS), 'skin', 'win', 'sign', 'inner', 'banner', 'ad'].map((k) => [k, nowhere])) as unknown as Omit<Bufs, 'name'>;
 /** For a part of a block that is not wanted now. Only the names are still written down, because their colours go on to the doors. */
 export const noBufs = (): Bufs => ({ ...none, name: new NameBuf() } as Bufs);
-/** The same buffers with a skin of their own, for another corner of the block. */
-export const corner = (b: Bufs): Bufs => { const skin = new SkinBuf(); return { ...b, ...views(skin), skin }; };
+/** Buffers for another corner of the block. The name boards all go on one sheet. */
+export const corner = (b: Bufs): Bufs => ({ ...newBufs(), name: b.name });
 
 /** Shutters, counters and awnings. */
 const SHOP = ['#8a2f22', '#5c6a70', '#2c5e6e', '#6b3f22', '#b5531f', '#31506e', '#4d6b3a', '#8d8a80'].map(hex);
