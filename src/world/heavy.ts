@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Buf } from './geo';
 import { CHROME, finish, GLASS, PAINT } from '../gfx/paint';
-import { lit, thin } from '../gfx/shared';
+import { Painted, lit, thin } from '../gfx/shared';
 import { PK } from './props';
 
 /** What drives on the highway: a painted goods truck, a state bus and a tractor with its trolley. All face +z. */
@@ -29,7 +29,7 @@ function art() {
   R(0, 512, 1024, 100, '#f3f1ea'); R(0, 560, 1024, 34, '#1d57b0'); R(0, 594, 1024, 10, '#e07b1a'); text('राजस्थान रोडवेज', 330, 536, `48px ${DEV}`, '#12408f', 420); text('RAJASTHAN ROADWAYS', 760, 538, `700 38px ${EN}`, '#12408f', 420); text('कोटा डिपो', 512, 577, `26px ${DEV}`, '#fff', 200);
   // the same number plate for the front, and stripes for bumpers
   R(0, 640, 212, 44, '#f5d90a'); text('RJ 20 GB 0720', 106, 664, `700 34px ${EN}`, '#111', 196); R(220, 640, 212, 44, '#fbfbf7'); text('RJ 20 PA 1206', 326, 664, `700 34px ${EN}`, '#111', 196); for (let i = 0; i < 16; i++) { q.fillStyle = i % 2 ? '#111' : '#f5c40a'; q.beginPath(); q.moveTo(440 + i * 32, 684); q.lineTo(472 + i * 32, 684); q.lineTo(488 + i * 32, 640); q.lineTo(456 + i * 32, 640); q.fill(); }
-  ART = new THREE.CanvasTexture(thin(v)); ART.colorSpace = THREE.SRGBColorSpace; ART.anisotropy = 8; return ART;
+  ART = new Painted(thin(v)); ART.colorSpace = THREE.SRGBColorSpace; ART.anisotropy = 8; return ART;
 }
 /** A part of the painted sheet, in pixels, as texture coordinates. */
 const uv = (x: number, y: number, w: number, h: number) => [x / 1024, 1 - (y + h) / 1024, (x + w) / 1024, 1 - y / 1024];

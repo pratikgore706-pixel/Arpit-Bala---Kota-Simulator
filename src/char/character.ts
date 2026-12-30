@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { G, lit } from '../gfx/shared';
+import { person, smooth } from '../gfx/beam';
 import { MeshoptSimplifier } from 'three/examples/jsm/libs/meshopt_simplifier.module.js';
 import { base, cadence, mixPose, POSES, type Pose } from './pose';
 
@@ -42,7 +43,7 @@ export class Character {
   /** small changes added to the pose, for two people who touch */ mod: Partial<Pose> | null = null; private morphs: { m: THREE.Mesh; d: Record<string, number> }[] = []; private blinkT = 2; rag: Ragdoll | null = null; recover = 0; private restHip = 0.93; private toe = 0.17; meshes: THREE.Object3D; lastQ: Record<string, THREE.Quaternion> = {}; mouth = 0; /** sunglasses on or off, for those who own a pair */ private cool = true; get shades() { return this.cool; } set shades(v: boolean) { if (v !== this.cool) { this.cool = v; this.lodAt = -1; } } private parts: { m: THREE.SkinnedMesh; cast: boolean; fine: number; eyewear: boolean; g?: THREE.BufferGeometry[] }[] = []; private lodAt = -1; private loose = false; noShadow = false;
   constructor(tpl: Tpl, public name: string) {
     this.meshes = SkeletonUtils.clone(tpl.scene); this.obj.add(this.meshes); this.meshes.updateMatrixWorld(true); this.seed = Math.random() * 10; const wp = V();
-    this.meshes.traverse((o: any) => { if (o.isBone) { const p = o.parent?.isBone ? o.parent.name : null; this.bones[o.name] = o; this.parent[o.name] = p; this.order.push(o.name); this.rest[o.name] = o.getWorldPosition(V()); this.pos[o.name] = V(); this.q[o.name] = new THREE.Quaternion(); void wp; } if (o.isMesh && o.morphTargetDictionary) this.morphs.push({ m: o, d: o.morphTargetDictionary }); if (o.isMesh) { o.boundingSphere = AROUND; this.parts.push({ m: o, g: LODS.get(o.geometry), cast: o.castShadow, eyewear: /^(lens|frame)/.test(o.name) || /^(lens|frame)/.test(o.parent?.name ?? ''), fine: /eye|teeth|tongue|lash/.test(o.name) ? 10 : /hair$|beard|frame|lens/.test(o.name) ? 24 : 1e9 }); } });
+    this.meshes.traverse((o: any) => { if (o.isBone) { const p = o.parent?.isBone ? o.parent.name : null; this.bones[o.name] = o; this.parent[o.name] = p; this.order.push(o.name); this.rest[o.name] = o.getWorldPosition(V()); this.pos[o.name] = V(); this.q[o.name] = new THREE.Quaternion(); void wp; } if (o.isMesh && o.morphTargetDictionary) this.morphs.push({ m: o, d: o.morphTargetDictionary }); if (o.isMesh) { o.boundingSphere = AROUND; o.intersectsFrustum = person; o.onAfterShadow = smooth; this.parts.push({ m: o, g: LODS.get(o.geometry), cast: o.castShadow, eyewear: /^(lens|frame)/.test(o.name) || /^(lens|frame)/.test(o.parent?.name ?? ''), fine: /eye|teeth|tongue|lash/.test(o.name) ? 10 : /hair$|beard|frame|lens/.test(o.name) ? 24 : 1e9 }); } });
     this.restHip = this.rest['upperleg01_L'].y; this.toe = this.rest['toe1-1_L']?.z - this.rest['foot_L'].z || 0.15;
   }
   /** How much of a person is drawn at a distance: fewer triangles, then no lashes and loose hair, then no shadow. Far people are left out of road reflections (layer 1). */
@@ -50,7 +51,7 @@ export class Character {
   lod(d: number) {
     if (d > 4) d *= Character.scale;
     const k = d < 3 ? 0 : d < 9 ? 1 : d < 13 ? 2 : d < 24 ? 3 : d < 30 ? 4 : 5; if (k === this.lodAt) return; this.lodAt = k; const g = k < 2 ? k : k === 2 ? 1 : k === 3 ? 2 : 3;
-    for (const { m, cast, fine, eyewear, g: l } of this.parts) { m.visible = (k < 2 || (k < 4 ? fine > 10 : fine > 24)) && (this.cool || !eyewear); m.castShadow = cast && k < 5 && !this.noShadow; if (l) m.geometry = l[g]; m.layers.set(k < 4 && fine > 24 ? 0 : 1); }
+    for (const { m, cast, fine, eyewear, g: l } of this.parts) { m.visible = (k < 2 || (k < 4 ? fine > 10 : fine > 24)) && (this.cool || !eyewear); m.castShadow = cast && k < 5 && !this.noShadow; if (l) { m.geometry = m.userData.now = m.userData.shape = l[g]; m.userData.rough = l[g < 2 ? g + 1 : g]; } m.layers.set(k < 4 && fine > 24 ? 0 : 1); }
   }
   play(act: string, blend = 9) { if (this.act !== act) { this.act = act; this.a = 0; } this.blend = blend; return this; }
   private fk(b: string) { const p = this.parent[b]; if (p) this.pos[b].copy(this.rest[b]).sub(this.rest[p]).applyQuaternion(this.q[p]).add(this.pos[p]); }

@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import { boardMat, FB, FH, FK, FR, fit, NEON, paintMask, PAINTED, SignBuf } from '../gfx/board';
-import { thin } from '../gfx/shared';
+import { Painted, thin } from '../gfx/shared';
 import { hex } from './geo';
 
 /** All painted textures: signboards, hoardings, windows, railings and shop interiors. Everything is drawn here, coaching brands are changed on purpose. Real shop and hostel names are painted in boards.ts. */
 export const FONT = FH; let sd = 5; const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
 const pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)];
 const cv = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')!] as const; };
-export const tex = (c: HTMLCanvasElement, srgb = true, aniso = 8, whole = false) => { const t = new THREE.CanvasTexture(whole ? c : thin(c)); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; return t; };
+export const tex = (c: HTMLCanvasElement, srgb = true, aniso = 8, whole = false) => { const t = new Painted(whole ? c : thin(c)); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; return t; };
 
 export type SignKind = 'hostel' | 'coaching' | 'hotel' | 'food' | 'cafe' | 'gym' | 'medical' | 'hospital' | 'books' | 'kirana' | 'salon' | 'bank' | 'temple' | 'mobile' | 'cloth' | 'police' | 'mess' | 'xerox' | 'kachori' | 'shop';
 // [kind, big line, small line, background, ink, style]
@@ -35,7 +35,7 @@ export const signNamed = (n?: string) => (n ? SIGNS.findIndex((s) => s[1] === n)
 /** Stock boards for places without a name of their own, all on one sheet. */
 export function signMat() {
   const W = 512, H = 128, [c, g] = cv(W * SIGN_COLS, H * SIGN_ROWS); SIGNS.slice(0, SIGN_COLS * SIGN_ROWS).forEach(([, a, b, , , st], i) => { g.save(); g.translate((i % SIGN_COLS) * W, Math.floor(i / SIGN_COLS) * H); paintMask(g, W, H, a, b, st, i); g.restore(); });
-  return boardMat(tex(c, false));
+  return boardMat(tex(c, false), W * SIGN_COLS);
 }
 export class StockBuf extends SignBuf {
   look(u: number, v: number) { const [, , , bg, ink, st] = SIGNS[Math.min(SIGNS.length - 1, Math.floor(u * SIGN_COLS) + SIGN_COLS * Math.floor((1 - v) * SIGN_ROWS))], i = Math.floor(u * SIGN_COLS) + SIGN_COLS * Math.floor((1 - v) * SIGN_ROWS); return { bg: hex(bg), ink: hex(ink), st, lit: !signLit(i) ? 0 : st === NEON ? 1.2 : st === PAINTED ? 0.45 : 0.9 }; }

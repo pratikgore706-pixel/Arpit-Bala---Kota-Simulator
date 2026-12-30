@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Buf, hex, rng } from './geo';
-import { G } from '../gfx/shared';
+import { G, Painted } from '../gfx/shared';
 import type { City } from './city';
 import * as K from './kit';
 import { glowMat } from './river';
@@ -49,7 +49,7 @@ export function barrage(c: City, X: number, up: number, low: number) {
   mesh(g, con, c.mats.wall); mesh(g, st, c.mats.prop); mesh(g, glow, glowMat(), false); if (foam.verts) { const m = new THREE.Mesh(foam.geo(), foamMat()); m.renderOrder = 3; g.add(m); } g.add(K.fountains(jets, true));
   { const b = K.board([['कोटा बैराज', '"Rozha One","Rozha Dev"', '#ffe9b0'], ['KOTA BARRAGE · चम्बल नदी', 'Khand', '#ffffff']], 16, 3.4, '#17395c'); b.position.set(X + 11.35, 7.4, zm); b.rotation.y = Math.PI / 2; g.add(b); }
   // gate numbers
-  { const cv = document.createElement('canvas'); cv.width = N * 64; cv.height = 64; const q = cv.getContext('2d')!; q.fillStyle = '#e9e2cc'; q.fillRect(0, 0, cv.width, 64); q.fillStyle = '#17395c'; q.font = '700 46px Khand'; q.textAlign = 'center'; q.textBaseline = 'middle'; const b = new Buf(); for (let i = 0; i < N; i++) { q.fillText(String(i + 1), i * 64 + 32, 35); const Z = z(i); b.quad([X + 11.63, -0.75, Z + 0.5], [X + 11.63, -0.75, Z - 0.5], [X + 11.63, 0.15, Z - 0.5], [X + 11.63, 0.15, Z + 0.5], [i / N, 0, (i + 1) / N, 1]); } const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; g.add(new THREE.Mesh(b.geo(), new THREE.MeshLambertMaterial({ map: t }))); }
+  { const cv = document.createElement('canvas'); cv.width = N * 64; cv.height = 64; const q = cv.getContext('2d')!; q.fillStyle = '#e9e2cc'; q.fillRect(0, 0, cv.width, 64); q.fillStyle = '#17395c'; q.font = '700 46px Khand'; q.textAlign = 'center'; q.textBaseline = 'middle'; const b = new Buf(); for (let i = 0; i < N; i++) { q.fillText(String(i + 1), i * 64 + 32, 35); const Z = z(i); b.quad([X + 11.63, -0.75, Z + 0.5], [X + 11.63, -0.75, Z - 0.5], [X + 11.63, 0.15, Z - 0.5], [X + 11.63, 0.15, Z + 0.5], [i / N, 0, (i + 1) / N, 1]); } const t = new Painted(cv); t.colorSpace = THREE.SRGBColorSpace; g.add(new THREE.Mesh(b.geo(), new THREE.MeshLambertMaterial({ map: t }))); }
   void up; void YEL; return g;
 }
 /** Piers and curved girders under the highway where it crosses the water; the road itself is one of the city's flyovers. */

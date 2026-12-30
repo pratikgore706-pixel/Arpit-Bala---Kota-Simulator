@@ -45,13 +45,40 @@ export class Buf {
     }
     if (g.index) { const I = g.index.array; for (let k = 0; k < I.length; k++) this.i.push(q + I[k]); } else for (let k = 0; k < n; k++) this.i.push(q + k);
   }
+  /** The same in squares of `s` metres, each with its own buffer, so that what is out of sight costs nothing. */
+  cut(s: number) {
+    const out = new Map<string, [Buf, Map<number, number>]>(), { p, n, u, c, i } = this;
+    for (let k = 0; k < i.length; k += 3) {
+      const a = i[k] * 3, q = `${Math.floor(p[a] / s)},${Math.floor(p[a + 2] / s)}`; let e = out.get(q); if (!e) out.set(q, (e = [new Buf(), new Map()])); const [b, had] = e;
+      for (let j = k; j < k + 3; j++) { const v = i[j], h = v * 3; let w = had.get(v); if (w === undefined) { had.set(v, (w = b.verts)); b.p.push(p[h], p[h + 1], p[h + 2]); b.n.push(n[h], n[h + 1], n[h + 2]); b.u.push(u[v * 2], u[v * 2 + 1]); b.c.push(c[h], c[h + 1], c[h + 2]); } b.i.push(w); }
+    }
+    return [...out.values()].map((e) => e[0]);
+  }
+  /** Makes the geometry and lets go of the lists: a small function that once wrote into them may live as long as a material does, and would keep them all in memory. */
   geo() {
+    const g = this.make(); this.p = []; this.n = []; this.u = []; this.c = []; this.i = []; return g;
+  }
+  private make() {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
     g.setIndex(this.verts > 65535 ? new THREE.Uint32BufferAttribute(this.i, 1) : new THREE.Uint16BufferAttribute(this.i, 1)); 
     // a sphere round the middle of the box that holds everything
     const p = this.p; let ax = Infinity, ay = Infinity, az = Infinity, bx = -Infinity, by = -Infinity, bz = -Infinity; for (let k = 0; k < p.length; k += 3) { const x = p[k], y = p[k + 1], z = p[k + 2]; if (x < ax) ax = x; if (x > bx) bx = x; if (y < ay) ay = y; if (y > by) by = y; if (z < az) az = z; if (z > bz) bz = z; }
-    if (!p.length) { g.boundingSphere = new THREE.Sphere(); return g; } const mx = (ax + bx) / 2, my = (ay + by) / 2, mz = (az + bz) / 2; let R = 0; for (let k = 0; k < p.length; k += 3) { const x = p[k] - mx, y = p[k + 1] - my, z = p[k + 2] - mz, d = x * x + y * y + z * z; if (d > R) R = d; } g.boundingSphere = new THREE.Sphere(new THREE.Vector3(mx, my, mz), Math.sqrt(R)); return g;
+    if (!p.length) { g.boundingSphere = new THREE.Sphere(); return g; } const mx = (ax + bx) / 2, my = (ay + by) / 2, mz = (az + bz) / 2; let R = 0; for (let k = 0; k < p.length; k += 3) { const x = p[k] - mx, y = p[k + 1] - my, z = p[k + 2] - mz, d = x * x + y * y + z * z; if (d > R) R = d; } g.boundingSphere = new THREE.Sphere(new THREE.Vector3(mx, my, mz), Math.sqrt(R)); g.boundingBox = new THREE.Box3(new THREE.Vector3(ax, ay, az), new THREE.Vector3(bx, by, bz)); return g;
   }
 }
+/** Takes everything and keeps nothing: for the half of a block that is not wanted at the moment. */
+export class Nowhere extends Buf {
+  constructor() { super(); this.p = this.n = this.u = this.c = this.i = Object.assign([] as number[], { push: () => 0 }); }
+  get verts() { return 0; }
+  quad() {} box() {} cyl() {} tube() {} add() {}
+}
+/** The graphics card has a copy of its own, so the one in normal memory goes as soon as it has been handed over. */
+function handed(this: THREE.BufferAttribute) { const a = this.array as Float32Array & { buffer: { transfer?: (n: number) => ArrayBuffer } }; this.array = new (a.constructor as new (n: number) => Float32Array)(0); if (a.byteLength === a.buffer.byteLength) a.buffer.transfer?.(0); }
+/** For things that never change again and that nothing but the graphics card reads. */
+export function handOver<T extends THREE.Object3D>(o: T) {
+  o.traverse((q) => { const g = (q as THREE.Mesh).geometry; if (!g || (q as THREE.SkinnedMesh).isSkinnedMesh) return; if (!g.boundingSphere) g.computeBoundingSphere(); for (const l of [...Object.values(g.attributes), g.index]) if (l && !(l as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute && (l as THREE.BufferAttribute).array.length) (l as THREE.BufferAttribute).onUpload(handed); }); return o;
+}
+/** Takes something off the graphics card again. What it holds besides its shape is let go in `userData.free`. */
+export const free = (o: THREE.Object3D) => o.traverse((q) => { (q as THREE.Mesh).geometry?.dispose(); q.userData.free?.(); });
 export const rng = (s: number) => { let a = (s * 2654435761) >>> 0 || 1; return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 export const hex = (h: string) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };

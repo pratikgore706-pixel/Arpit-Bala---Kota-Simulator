@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { Buf, hex, rng } from './geo';
+import { Buf, free, handOver, hex, rng } from './geo';
 import { G, lit } from '../gfx/shared';
+import { still } from '../gfx/beam';
 import { waterMat } from '../gfx/water';
 import type { City, Plant } from './city';
 import * as K from './kit';
@@ -40,7 +41,7 @@ export class Site {
   /** Thin line of light under an eave. */
   strip(x0: number, z0: number, x1: number, z1: number, y: number, c = [1, 0.62, 0.24]) { const L = Math.hypot(x1 - x0, z1 - z0), r = [(x1 - x0) / L, (z1 - z0) / L]; this.p.glow.box([x0, y, z0], r, [-r[1], r[0]], 0, L, 0, 0.07, -0.035, 0.035, c, 1, 15); }
   statue(name: string, x: number, y: number, z: number, s: number, ry = 0, col = T.white, metal = false) { this.marble.push({ name, m: K.M4(x, y, z, 0, ry, 0, s), col, metal }); }
-  board(lines: [string, string, string][], w: number, h: number, bg: string, x: number, y: number, z: number, ry = 0, glow = 0.9) { if (!this.fine && w < 6) return; const o = K.board(lines, w, h, bg, glow); o.position.set(x, y, z); o.rotation.y = ry; this.extra.push(o); }
+  board(lines: [string, string, string][], w: number, h: number, bg: string, x: number, y: number, z: number, ry = 0, glow = 0.9) { if (!this.fine && w < 6) return; const o = K.board(lines, w, h, bg, glow, !this.fine); o.position.set(x, y, z); o.rotation.y = ry; this.extra.push(o); }
   /** Stone bench. */
   bench(x: number, z: number, ry: number, y = 0.06) { if (this.fine) { const [r, f] = K.dir(ry), b = this.p.stone; b.box([x, y, z], r, f, -0.95, 0.95, 0.38, 0.5, -0.27, 0.27, T.cream, M.U, 63); for (const q of [-0.7, 0.7]) b.box([x, y, z], r, f, q - 0.12, q + 0.12, 0, 0.38, -0.22, 0.22, T.sand, M.U, 15); } this.round(x, z, 0.5); }
   /** Flower bed with a stone rim. */
@@ -91,8 +92,8 @@ export class River {
   /** Swaps the plain version of a stretch for the detailed one when somebody comes close. One stretch at a time, put together over several frames. */
   update(x: number, z: number, range: number, ms = 4) {
     const t = G.time.value; if (this.sway > 0.0008) { this.sway *= 0.9965; for (const b of this.bells) b.rotation.x = Math.sin(t * 1.55) * this.sway; } for (const b of this.boats) { const a = b.ph + (t * b.v) / 1000, k = a - Math.floor(a), go = k < 0.5 ? k * 2 : 2 - k * 2, X = -930 + go * 1180, e = Math.min(1, Math.min(k % 0.5, 0.5 - (k % 0.5)) * 30); b.o.position.set(X, this.d.level + Math.sin(t * 1.1 + b.ph * 9) * 0.05, b.s + Math.sin(X * 0.012) * 14); b.o.rotation.set(Math.sin(t * 0.9 + b.ph) * 0.015, (k < 0.5 ? Math.PI / 2 : -Math.PI / 2) * (0.2 + 0.8 * e), Math.sin(t * 1.3) * 0.02); }
-    this.g.visible = x < 2600; if (x > 2600) return; const free = (n: THREE.Object3D) => n.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
-    if (this.job) { const t0 = performance.now(), q = this.job; while (performance.now() - t0 < ms) if (q.it.next().done) { this.near[q.i] = q.g; this.g.add(q.g); this.far[q.i].visible = false; this.job = null; this.wait = 2; break; } }
+    this.g.visible = x < 2600; if (x > 2600) return;
+    if (this.job) { const t0 = performance.now(), q = this.job; while (performance.now() - t0 < ms) if (q.it.next().done) { this.near[q.i] = q.g; this.g.add(still(handOver(q.g))); this.far[q.i].visible = false; this.job = null; this.wait = 2; break; } }
     if (this.wait-- > 0) return; this.light(x, z, range * 2.1); let best = -1, bd = 1e9; const R = Math.max(110, range * 0.86);
     this.sec.forEach((s, i) => { const d = Math.hypot(Math.max(s.a - x, 0, x - s.b), Math.max(0, Math.abs(z - (s.q + s.side * 26)) - 30)), n = this.near[i]; if (this.job?.i === i) { if (d > R + 60) { free(this.job.g); this.job = null; } } else if (n && d > R + 60) { free(n); this.g.remove(n); this.near[i] = null; this.far[i].visible = true; } else if (!n && d < R && d < bd) { bd = d; best = i; } });
     if (best >= 0 && !this.job) { const g = new THREE.Group(); this.job = { i: best, g, it: this.stretch(this.sec[best], true, false, g) }; } else this.wait = 12;

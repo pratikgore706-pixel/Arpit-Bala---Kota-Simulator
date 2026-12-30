@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Buf, hex, rng } from './geo';
-import { G, lit, thin } from '../gfx/shared';
+import { G, Painted, lit, thin } from '../gfx/shared';
 import { waterMat } from '../gfx/water';
 
 /** Parts for the big Kota landmarks: arches, domes, chhatris, palaces, statues, water, signs. */
@@ -80,7 +80,7 @@ function jali() {
   c.fillStyle = '#7b4a2a'; c.fillRect(0, top - 14, W, H); box(0, top - 14, W, 54, '#b98955'); for (let i = 0; i < 16; i++) { c.beginPath(); c.arc(i * 32 + 16, top + 13, 10, 0, 7); c.fillStyle = '#d9ae76'; c.fill(); c.beginPath(); c.arc(i * 32 + 16, top + 15, 5, 0, 7); c.fillStyle = '#6a4322'; c.fill(); } for (const x of [0, W - 46]) box(x, top + 40, 46, H, '#b98955');
   for (const x of [52, 260]) { box(x, top + 46, 200, H - top - 50, '#6e3d1f'); for (let r = 0; r < 4; r++) for (let k = 0; k < 2; k++) { const X = x + 16 + k * 90, Y = top + 62 + r * 92; box(X, Y, 78, 78, '#5d3218', -1); box(X + 10, Y + 10, 58, 58, '#844d29'); poly(c, X + 39, Y + 39, 16, 22, 12, 0); c.fillStyle = '#a56a3c'; c.fill(); c.beginPath(); c.arc(X + 39, Y + 39, 6, 0, 7); c.fillStyle = '#e2b659'; c.fill(); } } for (let r = 0; r < 5; r++) for (const x of [60, 244, 268, 452]) { c.beginPath(); c.arc(x, top + 56 + r * 92, 4.5, 0, 7); c.fillStyle = '#e8bf62'; c.fill(); } c.fillStyle = '#120a06'; c.fillRect(252, top + 46, 8, H); g.fillStyle = '#ffb35c'; g.fillRect(253, top + 46, 6, H); for (const x of [238, 266]) { c.beginPath(); c.arc(x, top + 240, 9, 0, 7); c.strokeStyle = '#f0ca70'; c.lineWidth = 3.5; c.stroke(); }
   const im = c.getImageData(0, 0, W, H), d = im.data; for (let i = 0, n = 7; i < d.length; i += 4) { n = (n * 16807) % 2147483647; const k = 0.93 + 0.14 * (n / 2147483647) - 0.10 * Math.max(0, (i / 4 / W / H - 0.86) * 7); d[i] *= k; d[i + 1] *= k; d[i + 2] *= k; } c.putImageData(im, 0, 0);
-  const T = (v: HTMLCanvasElement) => { const t = new THREE.CanvasTexture(thin(v)); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; }; return (JT = [T(a), T(e)]);
+  const T = (v: HTMLCanvasElement) => { const t = new Painted(thin(v)); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; }; return (JT = [T(a), T(e)]);
 }
 let MT: Record<string, THREE.Material> | null = null;
 export function kitMats(city: Record<string, THREE.Material>) {
@@ -90,10 +90,14 @@ export function kitMats(city: Record<string, THREE.Material>) {
 }
 /** River and lake surface. */
 export function water(w: number, d: number, deep = '#12302b', flow: [number, number] = [0.3, 0.06]) { const g = new THREE.PlaneGeometry(w, d); g.rotateX(-Math.PI / 2); const o = new THREE.Mesh(g, waterMat(deep, flow, 0.55)); o.userData.water = true; return o; }
-/** Painted board. Lit from behind at night. */
-export function board(lines: [string, string, string][], w: number, h: number, bg: string, glow = 0.9) {
-  const W = h > w ? 512 : 1024, cv = document.createElement('canvas'); cv.width = W; cv.height = Math.round((W * h) / w); const c = cv.getContext('2d')!; c.fillStyle = bg; c.fillRect(0, 0, W, cv.height); c.textAlign = 'center'; c.textBaseline = 'middle'; const n = lines.length; lines.forEach(([t, font, col], i) => { c.fillStyle = col; const H = cv.height / n; let s = H * 0.72; c.font = `${s}px ${font}`; const m = c.measureText(t).width; if (m > W * 0.94) { s *= (W * 0.94) / m; c.font = `${s}px ${font}`; } c.fillText(t, W / 2, H * (i + 0.54)); });
-  const t = new THREE.CanvasTexture(thin(cv)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), lit(new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: glow, roughness: 0.6 }), { windows: true })); return m;
+/** A thing with a painted picture that nothing else shows: the picture goes when the thing does. */
+export function own<T extends THREE.Mesh>(o: T) { o.userData.free = () => { const m = o.material as THREE.MeshStandardMaterial; m.map?.dispose(); m.dispose(); }; return o; }
+const SAME = new Map<string, { m: THREE.MeshStandardMaterial; n: number }>();
+/** Painted board. Lit from behind at night. `far` is for one that is only seen from more than a hundred metres. Boards that say the same share one picture. */
+export function board(lines: [string, string, string][], w: number, h: number, bg: string, glow = 0.9, far = false) {
+  const id = JSON.stringify([lines, w, h, bg, glow, far]), had = SAME.get(id), geo = new THREE.PlaneGeometry(w, h); const share = (q: { m: THREE.MeshStandardMaterial; n: number }) => { q.n++; const o = new THREE.Mesh(geo, q.m); o.userData.free = () => { if (--q.n) return; SAME.delete(id); q.m.map!.dispose(); q.m.dispose(); }; return o; }; if (had) return share(had);
+  const W = (h > w ? 512 : 1024) / (far ? 4 : 1), cv = document.createElement('canvas'); cv.width = W; cv.height = Math.round((W * h) / w); const c = cv.getContext('2d')!; c.fillStyle = bg; c.fillRect(0, 0, W, cv.height); c.textAlign = 'center'; c.textBaseline = 'middle'; const n = lines.length; lines.forEach(([t, font, col], i) => { c.fillStyle = col; const H = cv.height / n; let s = H * 0.72; c.font = `${s}px ${font}`; const m = c.measureText(t).width; if (m > W * 0.94) { s *= (W * 0.94) / m; c.font = `${s}px ${font}`; } c.fillText(t, W / 2, H * (i + 0.54)); });
+  const t = new Painted(thin(cv)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const q = { m: lit(new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: glow, roughness: 0.6 }), { windows: true }), n: 0 }; SAME.set(id, q); return share(q);
 }
 /** Water jets drawn as soft points, coloured at night. */
 export function fountains(at: [number, number, number, number][], white = false) {

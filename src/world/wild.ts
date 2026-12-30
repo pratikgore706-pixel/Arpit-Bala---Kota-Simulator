@@ -26,7 +26,7 @@ export class Wild {
   farmed(f: [number, number[]][]) { for (const [, p] of f) { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let i = 0; i < p.length; i += 2) { x0 = Math.min(x0, p[i] / 10); x1 = Math.max(x1, p[i] / 10); z0 = Math.min(z0, p[i + 1] / 10); z1 = Math.max(z1, p[i + 1] / 10); } this.fields.push({ x0, z0, x1, z1 }); } }
   /** Bare earth that nobody paved, built on, farms or keeps tidy. */
   on(x: number, z: number) {
-    const c = this.c; if (z < -1652 && z > -1968 && x > -1010 && x < 330) return false; if ((z < -1950 || z > 780) && this.fields.some((f) => x > f.x0 - 1 && x < f.x1 + 1 && z > f.z0 - 1 && z < f.z1 + 1)) return false;
+    if (x > 3400 || z > 3400) return false; /* rooms and landmarks stand out there on floors of their own */ const c = this.c; if (z < -1652 && z > -1968 && x > -1010 && x < 330) return false; if ((z < -1950 || z > 780) && this.fields.some((f) => x > f.x0 - 1 && x < f.x1 + 1 && z > f.z0 - 1 && z < f.z1 + 1)) return false;
     const q = c.road(x, z); if (q.i >= 0) { const r = c.roads[q.i]; if (q.d < r.w / 2 + (r.cls === 2 ? 5 : 0.5)) return false; } if (c.onPaving(x, z)) return false; if (c.reserved.some((r) => Math.hypot(r.x - x, r.z - z) < r.r)) return false;
     const g = c.ground[`${Math.floor(x / c.T)},${Math.floor(z / c.T)}`], X = x * 10, Z = z * 10; if (g) for (const l of g) for (const p of l ?? []) if (inside(p[0], X, Z) && !p.slice(1).some((h) => inside(h, X, Z))) return false;
     // a strip of earth with lawn on both sides is a path that people walk

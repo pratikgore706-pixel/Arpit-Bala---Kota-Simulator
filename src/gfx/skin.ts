@@ -20,7 +20,7 @@ export class SkinBuf extends Buf {
   lay: number[] = []; private cur = 0;
   as(k: number) { if (k !== this.cur) { this.mark(); this.cur = k; } return this; }
   private mark() { for (let i = this.lay.length, n = this.verts; i < n; i++) this.lay.push(this.cur); }
-  geo() { this.mark(); const g = super.geo(); g.setAttribute('sheet', new THREE.BufferAttribute(Uint8Array.from(this.lay), 1)); return g; }
+  geo() { this.mark(); const g = super.geo(); g.setAttribute('sheet', new THREE.BufferAttribute(Uint8Array.from(this.lay), 1)); this.lay = []; return g; }
 }
 /** Looks like a buffer of its own, but writes one sheet of the shared one. */
 export class SkinView extends Buf {

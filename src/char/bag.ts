@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { lit } from '../gfx/shared';
+import { Painted, lit } from '../gfx/shared';
 import type { Character } from './character';
 
 const NEON = '#a6f02c', CLOTH = '#17191b';
@@ -10,7 +10,7 @@ function panel() {
   arch(16, 16, W - 32, H - 34, 210); g.lineTo(16, H - 18); g.stroke(); arch(62, 78, W - 124, 480, 170); g.stroke(); g.beginPath(); g.moveTo(16, 575); g.lineTo(W - 16, 575); g.stroke(); g.strokeStyle = '#3a3d40'; g.lineWidth = 6; g.beginPath(); g.moveTo(66, 300); g.lineTo(W - 66, 300); g.stroke(); g.fillStyle = '#c9ccd0'; g.fillRect(78, 292, 34, 16); g.fillRect(W - 60, 380, 14, 40);
   g.fillStyle = NEON; g.fillRect(136, 112, 240, 150); g.fillStyle = '#14240a'; g.textAlign = 'center'; g.font = '800 58px "Baloo 2"'; g.fillText('ARPIT', 256, 176); g.fillText('BALA', 256, 234); g.fillRect(156, 247, 200, 4);
   g.fillStyle = NEON; g.font = '82px "Rozha One"'; g.save(); g.translate(256, 440); g.scale(1.1, 1); g.fillText('AILAAN', 0, 0); g.restore(); g.font = '700 25px "Baloo 2"'; g.fillText('SAPNE YAHIN BIKTE HAIN', 256, 486); g.font = '800 80px "Baloo 2"'; g.fillText('27', 256, 676);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+  const t = new Painted(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 /** The famous coaching bag, on both shoulders. */
 export function wearBag(ch: Character) {

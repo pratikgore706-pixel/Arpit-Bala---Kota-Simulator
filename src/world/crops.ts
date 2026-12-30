@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Buf, rng } from './geo';
-import { lit, thin } from '../gfx/shared';
+import { Painted, lit, thin } from '../gfx/shared';
 import type { City } from './city';
 
 /**
@@ -10,7 +10,7 @@ import type { City } from './city';
 type Field = { t: number; p: number[]; tri: number[][]; x0: number; z0: number; x1: number; z1: number };
 const S = 4, H = [0.42, 1.3, 0, 0.2], TOP = [0.33, 1.02], T = 128, MAX = [1500, 1500, 0, 700];
 const inside = (p: number[], X: number, Z: number) => { let on = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if (p[i + 1] > Z !== p[j + 1] > Z && X < ((p[j] - p[i]) * (Z - p[i + 1])) / (p[j + 1] - p[i + 1]) + p[i]) on = !on; return on; };
-const tex = (c: HTMLCanvasElement, rep = true) => { const t = new THREE.CanvasTexture(thin(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
+const tex = (c: HTMLCanvasElement, rep = true) => { const t = new Painted(thin(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
 const sheet = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')!] as const; };
 const flower = (q: CanvasRenderingContext2D, x: number, y: number, r: number, R: () => number) => { const n = 5 + Math.floor(R() * 7); for (let i = 0; i < n; i++) { const a = R() * 6.28, d = R() * r; q.fillStyle = ['#dcb516', '#cfa30c', '#ecca2c', '#b98f08', '#d6ae12'][Math.floor(R() * 5)]; q.beginPath(); q.arc(x + Math.cos(a) * d, y + Math.sin(a) * d * 0.8, 1.5 + R() * 1.6, 0, 7); q.fill(); } };
 /** Rows seen from the side: mustard on top, wheat below it, stubble at the bottom. 4 m wide. */

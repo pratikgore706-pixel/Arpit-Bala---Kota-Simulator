@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Buf, rng } from './geo';
-import { lit, thin } from '../gfx/shared';
+import { Painted, lit, thin } from '../gfx/shared';
 import type { City } from './city';
 import { tint } from './building';
 import { grow, pickTree, TREES } from './trees';
@@ -35,7 +35,7 @@ function fronts(lite: boolean) {
     if (c % 3 === 1) for (let i = 0; i < 14; i++) box(d, i % 2 ? '#8d9499' : '#a8afb3', x + 9, y + 42 + i * 6.2, 110, 6.2); else { const g = d.createLinearGradient(0, y + 42, 0, y + 128); g.addColorStop(0, '#4a4640'); g.addColorStop(1, '#8a7d69'); d.fillStyle = g; d.fillRect(x + 9, y + 42, 110, 86); for (let i = 0; i < 26; i++) box(d, pick(['#c9583f', '#e0b04a', '#5d86a8', '#e7dfcc', '#6f9457', '#8f4f68']), x + 12 + (i % 9) * 11.6, y + 50 + Math.floor(i / 9) * 21, 8, 13); n.globalAlpha = 0.8; box(n, pick(['#ffe0ad', '#eaf3ff', '#ffd08a']), x + 9, y + 42, 110, 86); n.globalAlpha = 1; }
     box(d, col, x + 4, y + 8, 120, 30); box(n, col, x + 4, y + 8, 120, 30); for (const q of [d, n]) for (let i = 0, u = 14; u < 104; i++) { const w = 4 + R() * 8; box(q, ink, x + u, y + 15 + R() * 2, w, 13); u += w + 3 + (i % 4 === 3 ? 7 : 0); } box(d, 'rgba(30,25,20,.4)', x + 4, y + 38, 120, 5);
   }
-  const t = (c: HTMLCanvasElement) => { const v = new THREE.CanvasTexture(thin(c)); v.wrapS = THREE.RepeatWrapping; v.colorSpace = THREE.SRGBColorSpace; v.anisotropy = lite ? 4 : 8; return v; }; return { map: t(cd), night: t(cn) };
+  const t = (c: HTMLCanvasElement) => { const v = new Painted(thin(c)); v.wrapS = THREE.RepeatWrapping; v.colorSpace = THREE.SRGBColorSpace; v.anisotropy = lite ? 4 : 8; return v; }; return { map: t(cd), night: t(cn) };
 }
 /** Half the memory: there are half a million corners in the distance. */
 function small(g: THREE.BufferGeometry) { const A = g.attributes, by = (k: string) => A[k].array; g.setAttribute('normal', new THREE.BufferAttribute(Int8Array.from(by('normal'), (v) => Math.round(v * 127)), 3, true)); g.setAttribute('color', new THREE.BufferAttribute(Uint8Array.from(by('color'), (v) => Math.round(Math.min(1, v) * 255)), 3, true)); g.setAttribute('uv', new THREE.Float16BufferAttribute([...by('uv')], 2)); g.setAttribute('base', new THREE.BufferAttribute(Uint8Array.from(by('base')), 2)); }
@@ -77,11 +77,12 @@ export class FarAway {
       const cx = Math.floor(b.cx / C) - this.x0, cz = Math.floor(b.cz / C) - this.z0; for (let q = k0; q < f.verts; q++) a.push(cx, cz);
     }
     for (const [x, z, s] of c.trees) { const [, , f, a] = cell(x, z), k = f.verts, t = treeAt(c, x, z), [w, h] = CARD[t], y = c.lift(x, z), g = 0.88 + (Math.abs(x * 7.3 + z) % 1) * 0.24; for (const [e, v] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { f.p.push(x, y, z); f.n.push((e * w * s) / 2, v * h * s, 0); f.u.push((t + 0.5 + e * 0.496) / TREES.length, v * 0.99 + 0.005); f.c.push(g, g, g); a.push(x, z); } f.i.push(k, k + 1, k + 2, k, k + 2, k + 3); }
-    for (const [f, a, t, d] of cells.values()) for (const [b, at, m] of [[f, a, house], [t, d, tree]] as const) if (b.verts) { const g = b.geo(); g.setAttribute('base', new THREE.Float32BufferAttribute(at, 2)); g.computeBoundingSphere(); g.boundingSphere!.radius += 14; if (m === house) small(g); const o = new THREE.Mesh(g, m); o.matrixAutoUpdate = false; this.group.add(o); }
+    for (const [f, a, t, d] of cells.values()) for (const [b, at, m] of [[f, a, house], [t, d, tree]] as const) if (b.verts) { const g = b.geo(); g.setAttribute('base', new THREE.Float32BufferAttribute(at, 2)); g.computeBoundingSphere(); g.boundingSphere!.radius += 14; g.boundingBox!.expandByScalar(14); if (m === house) small(g); const o = new THREE.Mesh(g, m); o.matrixAutoUpdate = false; this.group.add(o); }
+    cells.clear(); // the materials' functions above would keep it
   }
   /** Takes the pictures of the trees, once the photos of their leaves and bark have arrived. */
   take(r: THREE.WebGLRenderer, leaf: THREE.Texture, bark: THREE.Texture) {
-    if (this.taken || !(leaf.image as HTMLImageElement)?.width || !(bark.image as HTMLImageElement)?.width) return; this.taken = true;
+    if (this.taken || !leaf.version || !bark.version) return; this.taken = true;
     const sc = new THREE.Scene(), cam = new THREE.OrthographicCamera(0, TREES.length, 1, 0, -4, 4), ms = [new THREE.MeshBasicMaterial({ map: leaf, vertexColors: true, alphaTest: 0.4, side: THREE.DoubleSide }), new THREE.MeshBasicMaterial({ map: bark, vertexColors: true })], gs: THREE.BufferGeometry[] = [], old = r.getRenderTarget(), col = r.getClearColor(new THREE.Color()), al = r.getClearAlpha();
     for (let i = 0; i < TREES.length; i++) { const t = grow(i, true), [w, h] = CARD[i]; gs.push(t.leaf, t.bark); for (const [g, m] of [[t.leaf, ms[0]], [t.bark, ms[1]]] as const) { const o = new THREE.Mesh(g, m); o.position.set(i + 0.5, 0.01, 0); o.scale.set(1 / w, 1 / h, 1 / w); o.frustumCulled = false; sc.add(o); } }
     r.setRenderTarget(this.shot); r.setClearColor(0x2c3a14, 0); r.clear(); r.render(sc, cam); r.setRenderTarget(old); r.setClearColor(col, al); for (const o of [...ms, ...gs]) o.dispose();
@@ -96,7 +97,7 @@ export class FarAway {
     for (const [t, l] of c.river?.fields ?? []) { q.fillStyle = ['#6f8a3c', '#b7a02c', '#8a6c49', '#b39d6a'][t]; q.beginPath(); for (let i = 0; i < l.length; i += 2) q.lineTo(l[i] / 10, l[i + 1] / 10); q.fill(); }
     const paint = (i: number, col: string) => { q.fillStyle = col; for (const k in c.ground) for (const poly of c.ground[k][i] ?? []) { q.beginPath(); for (const r of poly) { for (let j = 0; j < r.length; j += 2) j ? q.lineTo(r[j] / 10, r[j + 1] / 10) : q.moveTo(r[0] / 10, r[1] / 10); q.closePath(); } q.fill('evenodd'); } }; paint(2, '#6f7f3f'); paint(1, '#a39887'); paint(0, '#58565a'); paint(3, '#2c4034');
     for (const b of c.blds) { q.fillStyle = '#7d766c'; q.beginPath(); for (let i = 0; i < b.pts.length; i += 2) q.lineTo(b.pts[i], b.pts[i + 1]); q.fill(); }
-    const map = new THREE.CanvasTexture(thin(cv)); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; const g = new Buf(), P = c.relief.list, cut = (a: number, b: number, i: 0 | 1) => [...new Set([a, b, ...P.flatMap((p) => { const s0 = i ? p.z : p.x, L = ((i ? p.nz : p.nx) - 1) * p.s; return [s0, s0 + L]; })])].filter((v) => v >= a && v <= b).sort((u, v) => u - v), xs = cut(X0, X1, 0), zs = cut(Z0, Z1, 1);
+    const map = new Painted(thin(cv)); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; const g = new Buf(), P = c.relief.list, cut = (a: number, b: number, i: 0 | 1) => [...new Set([a, b, ...P.flatMap((p) => { const s0 = i ? p.z : p.x, L = ((i ? p.nz : p.nx) - 1) * p.s; return [s0, s0 + L]; })])].filter((v) => v >= a && v <= b).sort((u, v) => u - v), xs = cut(X0, X1, 0), zs = cut(Z0, Z1, 1);
     const quad = (x0: number, z0: number, x1: number, z1: number, up: boolean) => { const k = g.verts; for (const [x, z] of [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]) { g.p.push(x, (up ? c.relief.lift(Math.min(x, x1 - 0.01), Math.min(z, z1 - 0.01)) : 0) - 0.3, z); g.n.push(0, 1, 0); g.u.push((x - X0) / (X1 - X0), 1 - (z - Z0) / (Z1 - Z0)); g.c.push(1, 1, 1); } g.i.push(k, k + 2, k + 1, k, k + 3, k + 2); };
     for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < zs.length - 1; j++) { const x0 = xs[i], x1 = xs[i + 1], z0 = zs[j], z1 = zs[j + 1], p = P.find((r) => x0 >= r.x && x1 <= r.x + (r.nx - 1) * r.s && z0 >= r.z && z1 <= r.z + (r.nz - 1) * r.s); if (!p) { quad(x0, z0, x1, z1, false); continue; } const st = p.s > 4 ? p.s * 2 : 12; for (let x = x0; x < x1; x += st) for (let z = z0; z < z1; z += st) quad(x, z, Math.min(x1, x + st), Math.min(z1, z + st), true); }
     const geo = g.geo(); if (P.length) { geo.computeVertexNormals(); } const m = lit(new THREE.MeshStandardMaterial({ map, roughness: 1 }), {}), f = m.onBeforeCompile; this.tx = Math.floor(X0 / T) - 1; this.tz = Math.floor(Z0 / T) - 1; const nx = Math.ceil(X1 / T) + 1 - this.tx, nz = Math.ceil(Z1 / T) + 1 - this.tz; this.have = new THREE.DataTexture(new Uint8Array(nx * nz * 4), nx, nz); this.have.needsUpdate = true; this.T = T;

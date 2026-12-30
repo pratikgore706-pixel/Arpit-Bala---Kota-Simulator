@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { thin } from '../gfx/shared';
+import { Painted, thin } from '../gfx/shared';
 import { Buf, hex } from './geo';
 import type { City, Road, Wall } from './city';
 import { AREAS, ROADS, areaAt } from './names';
@@ -60,7 +60,7 @@ const COLS = 4, ROWS = 16;
 export function signs(city: City, gates: [number, number, number, number, string?][]) {
   const names = new Map<string, [string, string, string]>(); for (const r of city.roads) { const e = r.name && ROADS[r.name]; if (e && !names.has(e[0])) names.set(e[0], [e[0], e[1], r.cls <= 4 ? '#0b5a34' : '#123f7a']); } for (const a of AREAS) names.set(a[0], [a[0], a[1], '#0b5a34']); for (const [e, hi] of [['Swastik Park', 'स्वास्तिक पार्क'], ['Oxygen Park', 'ऑक्सीजोन सिटी पार्क']]) names.set(e, [e, hi, '#0b5a34']);
   const list = [...names.values()].slice(0, COLS * ROWS), c = document.createElement('canvas'); c.width = 2048; c.height = 2048; const q = c.getContext('2d')!; list.forEach(([e, hi, col], i) => { const x = (i % COLS) * 512, y = (i >> 2) * 128; q.fillStyle = col; q.fillRect(x, y, 512, 128); q.strokeStyle = '#fff'; q.lineWidth = 5; q.strokeRect(x + 7, y + 7, 498, 114); q.fillStyle = '#fff'; q.textAlign = 'center'; q.font = '700 50px "Baloo Dev","Rozha Dev",sans-serif'; q.fillText(hi, x + 256, y + 58, 470); q.font = '600 38px Khand,"Baloo 2",sans-serif'; q.fillText(e, x + 256, y + 104, 470); });
-  const t = new THREE.CanvasTexture(thin(c, 800)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const mat = new THREE.MeshStandardMaterial({ map: t, vertexColors: true, roughness: 0.45, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.16 });
+  const t = new Painted(thin(c, 800)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const mat = new THREE.MeshStandardMaterial({ map: t, vertexColors: true, roughness: 0.45, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.16 });
   const uv = (e: string) => { const i = list.findIndex((l) => l[0] === e); return i < 0 ? null : [(i % COLS) / COLS + 0.001, 1 - ((i >> 2) + 1) / ROWS + 0.0005, ((i % COLS) + 1) / COLS - 0.001, 1 - (i >> 2) / ROWS - 0.0005]; };
   const blocks = new Map<string, [Buf, Buf]>(), at = (x: number, z: number) => { const k = Math.floor(x / 320) + ',' + Math.floor(z / 320); let b = blocks.get(k); if (!b) blocks.set(k, (b = [new Buf(), new Buf()])); return b; };
   const board = (x: number, y: number, z: number, r: number[], w: number, e: string) => { const u = uv(e); if (!u) return; const [s, p] = at(x, z), f = [-r[1], r[0]], h = w / 4, o = [x, y, z], P = (a: number, b: number, d: number) => [x + r[0] * a + f[0] * d, y + b, z + r[1] * a + f[1] * d]; s.quad(P(-w / 2, 0, 0.04), P(w / 2, 0, 0.04), P(w / 2, h, 0.04), P(-w / 2, h, 0.04), u); p.box(o, r, f, -w / 2, w / 2, 0, h, -0.03, 0.03, [0.45, 0.46, 0.48], 1, 2 | 4 | 8 | 16 | 32); };

@@ -45,7 +45,7 @@ export class LightGrid {
       if (k <= 0.001) continue;
       this.a.setXYZW(n, l.x, l.y, l.z, l.radius); this.c.setXYZW(n, l.color.r, l.color.g, l.color.b, k); this.d.setXY(n, l.dir?.[0] ?? 0, l.dir?.[1] ?? 0); n++;
     }
-    this.mesh.count = n; this.a.needsUpdate = this.c.needsUpdate = this.d.needsUpdate = true;
+    this.mesh.count = n; G.gridRect.value.w = n ? 1 : 0; this.a.needsUpdate = this.c.needsUpdate = this.d.needsUpdate = true;
     const old = r.getRenderTarget(), cc = r.getClearColor(new THREE.Color()), ca = r.getClearAlpha();
     r.setRenderTarget(this.rt); r.setClearColor(0, 0); r.clear(); if (n) r.render(this.scene, this.cam); r.setRenderTarget(old); r.setClearColor(cc, ca);
   }

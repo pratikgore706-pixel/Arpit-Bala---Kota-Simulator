@@ -18,6 +18,9 @@ Three more tools finish that file, in this order: `add_names.py` (more names on 
 
 - Fronts: `src/world/building.ts` puts a house together from `facade.ts`, `porch.ts` and `walls.ts`; `src/gfx/skin.ts` holds plaster, brick, stone and tiles, `src/gfx/window.ts` and `src/gfx/rooms.ts` the glass and the rooms and shops behind it. Boards are drawn by `src/gfx/board.ts`.
 - Blocks, ground, ghats and places by the highway are put together over several frames (generators with a time limit per frame, see `City.update`). Do not build a whole block in one go: that is a visible stop while driving.
+- Memory: shapes and painted pictures are only kept on the graphics card. `handOver` (`geo.ts`) empties the arrays of a mesh and `Painted` (`shared.ts`) the canvas of a picture as soon as the card has them, so never read or change either of them later: make a new one, or do not hand it over.
+- Loading: `Engine.warm` makes every shader and uploads everything while the loading screen is up. A material that is first added to the scene later on stops the game for a moment when it is first seen, so add it at the start (hidden is fine).
+- Shadows and the wet road's mirror: `src/gfx/beam.ts` decides what is drawn into them. Meshes that never move get `boxed` or `still`, things of which there are many are filled in the order of `zone`.
 - Trees, park and plants: `trees.ts`, `park.ts`, `hilltops.ts`, `lawn.ts`, `wild.ts`. Far houses and trees: `faraway.ts`, `horizon.ts`.
 - Riverfront: `river.ts`, `ghats.ts`, `mahal.ts`, `crossings.ts`. Highway: `highway.ts`, `heavy.ts`, `crops.ts`. The river is shorter than the real one (about half), its ghats follow published descriptions, and the toll plaza, the dhaba and the petrol pump have made-up names.
 - Statues, cows, dogs and the bodies of car, auto and scooter are smooth solids written by `tools/statues.py` and `tools/animals.py` (both use `tools/solids.py`) into `public/data/*.bin`. The sandstone of the palaces is drawn by `tools/make_stone.py`.
@@ -45,4 +48,4 @@ Oxygen Park (City Park) has its real sights, at their published sizes where know
 
 ## Budget for weak laptops (Settings, Graphics, "i3")
 
-Most for one frame at eleven measured places, looking all round by day and at night: 418 draw calls, 1.2 million triangles (0.7 million is usual), about 150 MB of textures. Auto picks it by itself when the lighter steps are still too slow.
+Most for one frame at eleven measured places, looking all round by day and at night: 396 draw calls, 0.9 million triangles (0.6 million is usual), about 150 MB of textures. Auto picks it by itself when the lighter steps are still too slow.

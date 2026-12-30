@@ -39,7 +39,7 @@ export abstract class SignBuf extends Buf {
 }
 const MAIN = /* glsl */ `
 {
-  vec2 ts=vec2(textureSize(map,0)), tx=vMapUv*ts; float px=max(length(dFdx(tx)),length(dFdy(tx))), w=clamp(px*.55,.05,.5); int st=int(vInk.w+.5);
+  /* counted as if the picture had its full size, whatever it has been painted in */ vec2 ts=vec2(textureSize(map,0)); ts*=sheetW/ts.x; vec2 tx=vMapUv*ts; float px=max(length(dFdx(tx)),length(dFdy(tx))), w=clamp(px*.55,.05,.5); int st=int(vInk.w+.5);
   vec3 m=smoothstep(vec3(.5-w),vec3(.5+w),texture2D(map,vMapUv).rgb); vec3 bg=diffuseColor.rgb, ink=vInk.rgb, c=bg; float day=1.-uNight, sd=fract(sin(dot(floor(vWP.xz*.5),vec2(12.98,78.23)))*4375.5);
   if(st==4){ if(m.r<.5) discard; bEm=c*vGlow.x*step(.9,vGlow.y); bRough=.28; bMetal=.25; }
   else if(st==3){ c=mix(mix(mix(vec3(.86,.82,.72),vec3(.03,.08,.30),m.r),vec3(.42,.02,.02),m.g),vec3(.01,.12,.04),m.b); }
@@ -55,11 +55,12 @@ const MAIN = /* glsl */ `
   diffuseColor.rgb=c;
 }
 `;
-export function boardMat(t: THREE.Texture) {
+/** `width` is that of the whole sheet at its full size, in pixels. */
+export function boardMat(t: THREE.Texture, width: number) {
   const m = lit(new THREE.MeshStandardMaterial({ vertexColors: true, map: t, emissive: 0x000000, roughness: 0.5 }), {}), f = m.onBeforeCompile;
   m.onBeforeCompile = (s, r) => {
-    f.call(m, s, r); s.vertexShader = s.vertexShader.replace('#include <common>', 'attribute vec4 ink; attribute vec2 glow; varying vec4 vInk; varying vec2 vGlow;\n#include <common>').replace('#include <begin_vertex>', '#include <begin_vertex>\nvInk=ink; vGlow=glow;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', 'varying vec4 vInk; varying vec2 vGlow; vec3 bEm=vec3(0.); float bRough=.5, bMetal=0.;\n#include <common>').replace('#include <map_fragment>', '').replace('#include <color_fragment>', '#include <color_fragment>\n' + MAIN).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=bRough;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=bMetal;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance=bEm*uNight;');
+    f.call(m, s, r); s.uniforms.sheetW = { value: width }; s.vertexShader = s.vertexShader.replace('#include <common>', 'attribute vec4 ink; attribute vec2 glow; varying vec4 vInk; varying vec2 vGlow;\n#include <common>').replace('#include <begin_vertex>', '#include <begin_vertex>\nvInk=ink; vGlow=glow;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', 'uniform float sheetW; varying vec4 vInk; varying vec2 vGlow; vec3 bEm=vec3(0.); float bRough=.5, bMetal=0.;\n#include <common>').replace('#include <map_fragment>', '').replace('#include <color_fragment>', '#include <color_fragment>\n' + MAIN).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=bRough;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=bMetal;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance=bEm*uNight;');
   };
   m.customProgramCacheKey = () => 'board'; return m;
 }

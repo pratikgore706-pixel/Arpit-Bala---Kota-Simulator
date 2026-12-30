@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { hex, rng } from './geo';
-import { G, lit, thin } from '../gfx/shared';
+import { G, Painted, lit, thin } from '../gfx/shared';
 import type { City } from './city';
 import * as K from './kit';
 
@@ -42,11 +42,11 @@ export function hilltops(city: City) {
   });
   // shrubs in loose groups over the other slopes
   const p0 = city.relief.list[0]; if (p0) for (let i = 0; i < 260; i++) { const x = p0.x + R() * (p0.nx - 1) * p0.s, z = p0.z + R() * (p0.nz - 1) * p0.s, h = y(x, z); if (h < 0.7 || P.slice(0, 8).some((q) => Math.hypot(q.x - x, q.z - z) < 7)) continue; const n = 1 + Math.floor(R() * 4), b = R() < 0.4; for (let j = 0; j < n; j++) { const X = x + (R() - 0.5) * 3.4, Z = z + (R() - 0.5) * 3.4; if (city.lawn?.on(X, Z) !== false) city.plant(b ? 'boug' : 'bush', X, Z, 0.8 + R() * 0.7); } }
-  const M = K.kitMats(city.mats); for (const n of ['stone', 'flat', 'metal', 'warm'] as const) if (k[n].verts) { const o = new THREE.Mesh(k[n].geo(), M[n]); o.castShadow = o.receiveShadow = true; o.matrixAutoUpdate = false; g.add(o); } city.root.add(g);
+  const M = K.kitMats(city.mats); for (const n of ['stone', 'flat', 'metal', 'warm'] as const) for (const b of k[n].cut(144)) { const o = new THREE.Mesh(b.geo(), M[n]); o.castShadow = o.receiveShadow = true; o.matrixAutoUpdate = false; g.add(o); } city.root.add(g);
 }
 /** The tricolour on its tall pole, moving in the wind. */
 export function flag(g: THREE.Group, x: number, y: number, z: number, w = 6, h = 4) {
   const c = document.createElement('canvas'); c.width = 384; c.height = 256; const q = c.getContext('2d')!; [['#ff8a1f', 0], ['#ffffff', 85.3], ['#0f8a1c', 170.7]].forEach(([k, t]) => { q.fillStyle = k as string; q.fillRect(0, t as number, 384, 86); }); q.strokeStyle = '#0a2a8a'; q.lineWidth = 4; q.beginPath(); q.arc(192, 128, 36, 0, 7); q.stroke(); q.lineWidth = 1.6; for (let i = 0; i < 24; i++) { const a = (i / 24) * 6.2832; q.beginPath(); q.moveTo(192, 128); q.lineTo(192 + Math.cos(a) * 36, 128 + Math.sin(a) * 36); q.stroke(); }
-  const t = new THREE.CanvasTexture(thin(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const m = lit(new THREE.MeshStandardMaterial({ map: t, side: THREE.DoubleSide, roughness: 0.8 }), {}), f = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { f.call(m, s, r); s.uniforms.fT = G.time; s.vertexShader = s.vertexShader.replace('void main() {', 'uniform float fT;\nvoid main() {').replace('#include <begin_vertex>', `#include <begin_vertex>\n{ float k=position.x/${w.toFixed(1)}; transformed.z+=(sin(position.x*1.7-fT*4.2+position.y*.4)*.34+sin(position.x*3.1-fT*6.7)*.12)*k; transformed.y-=k*k*.55+sin(position.x*1.7-fT*4.2)*.07*k; }`); }; m.customProgramCacheKey = () => 'flag' + w;
+  const t = new Painted(thin(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const m = lit(new THREE.MeshStandardMaterial({ map: t, side: THREE.DoubleSide, roughness: 0.8 }), {}), f = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { f.call(m, s, r); s.uniforms.fT = G.time; s.vertexShader = s.vertexShader.replace('void main() {', 'uniform float fT;\nvoid main() {').replace('#include <begin_vertex>', `#include <begin_vertex>\n{ float k=position.x/${w.toFixed(1)}; transformed.z+=(sin(position.x*1.7-fT*4.2+position.y*.4)*.34+sin(position.x*3.1-fT*6.7)*.12)*k; transformed.y-=k*k*.55+sin(position.x*1.7-fT*4.2)*.07*k; }`); }; m.customProgramCacheKey = () => 'flag' + w;
   const geo = new THREE.PlaneGeometry(w, h, 24, 6); geo.translate(w / 2 + 0.1, -h / 2, 0); const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.y = 0.5; o.castShadow = true; g.add(o);
 }

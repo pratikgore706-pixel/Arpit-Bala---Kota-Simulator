@@ -5,11 +5,16 @@ export function thin<T extends HTMLCanvasElement | HTMLImageElement>(c: T, from 
   if (!G.small || Math.max(c.width, c.height) < from) return c; const h = document.createElement('canvas'); h.width = c.width >> 1; h.height = c.height >> 1; const g = h.getContext('2d')!; g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, h.width, h.height); return h;
 }
 
+/** Empties the canvas of a picture. As `onUpdate` of a texture: as soon as the graphics card has it. */
+export const letGo = (t: THREE.Texture) => { const c = t.image; if (c instanceof HTMLCanvasElement) c.width = c.height = 0; };
+/** A picture that is painted once and then only needed on the graphics card. */
+export class Painted extends THREE.CanvasTexture { onUpdate = letGo; }
+
 /** Uniforms every lit material shares. */
 export const G = { /** little memory: keep textures small */ small: false,
   gridA: { value: null as THREE.Texture | null },
   gridB: { value: null as THREE.Texture | null },
-  gridRect: { value: new THREE.Vector4(0, 0, 1, 1) }, // centre xz, size, unused
+  gridRect: { value: new THREE.Vector4(0, 0, 1, 1) }, // centre xz, size, 1 when any lamp is on
   fogColor: { value: new THREE.Color(0.02, 0.025, 0.04) },
   fogDensity: { value: 0.006 },
   night: { value: 1 },
@@ -64,7 +69,7 @@ uniform sampler2D gridA, gridB, noiseT;
 uniform vec4 gridRect; uniform vec3 fogCol; uniform float fogDen, uNight, uWet, uTime;
 vec3 gridIrr(vec3 p, out vec2 dir){
   vec2 q=(p.xz-gridRect.xy)/gridRect.z+.5; dir=vec2(0.);
-  if(q.x<0.||q.y<0.||q.x>1.||q.y>1.) return vec3(0.);
+  if(gridRect.w<.5||q.x<0.||q.y<0.||q.x>1.||q.y>1.) return vec3(0.);
   vec3 a=texture2D(gridA,q).rgb; vec2 b=texture2D(gridB,q).xy; float l=dot(a,vec3(.3,.5,.2))+1e-4; dir=b/l;
   float h=max(p.y-4.5,0.); vec2 e=smoothstep(vec2(.5),vec2(.42),abs(q-.5));
   return a*exp(-h*h*.045)*e.x*e.y;
