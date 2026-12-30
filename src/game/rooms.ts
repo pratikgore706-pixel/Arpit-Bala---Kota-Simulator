@@ -19,9 +19,10 @@ const withIra = (g: Game) => (g.love.state === 'with' && g.love.n ? g.love.n : n
 const bring = (g: Game) => { const n = withIra(g), P = g.P; if (n) { n.at(P.pos.x + Math.cos(P.yaw) * 0.9, P.pos.z - Math.sin(P.yaw) * 0.9, P.yaw); n.do('poise', P.pos); } };
 export async function goIn(g: Game, id: string, title = '', kind = '', d?: Door) {
   if (g.busy) return; const P = g.P; if (id === 'room' && withIra(g)) { await g.talk(['Warden: Ladki? Boys hostel mein? {Bhosdike}, tameez hai?', 'Ira[joke]: Main bahar hi theek hoon. Tumhara kamra door se hi mehekta hai.', 'Arpit[maaf]: Sorry warden ji.'], [], { cam: false }); return; }
+  if (id === 'mandir' && g.arms.on) { g.ui.toast('Mandir mein hathiyaar nahi. Pehle Tabahi mode band karo 🙏', 'bad', 3200); return; }
   back = d ? { x: d.x + d.nx * 0.9, z: d.z + d.nz * 0.9, yaw: Math.atan2(d.nx, d.nz), garh: false } : { x: P.pos.x, z: P.pos.z, yaw: P.yaw + Math.PI, garh: g.place?.id === 'garh' }; name = title || ROOMS[id].name; const first = !g.s.flags['in_' + id]; g.s.flags['in_' + id] = 1; g.busy = true; g.a.fxs('roll', 0.3);
   await g.black(`<h2></h2><p>${ROOMS[id].sub}</p>`, async () => { g.ui.$.fade.querySelector('h2')!.textContent = name; await new Promise((r) => setTimeout(r, 60)); const L = room(g.e, id, title, kind); P.dismount(false); P.teleport(L.X + L.start[0], L.Z + L.start[1], L.start[2]); enter(g, L); g.people.crowd.forEach((n) => n.at(P.pos.x + 90, P.pos.z + 90)); L.redo?.(mine()); bring(g); g.e.r.compile(g.e.scene, g.e.cam); }, 0.5);
-  g.busy = false; g.ui.todo(name, id === 'mall' ? 'Dukaan, stage, film, escalator' : 'Ghoomo, chhedo'); if (first) g.gain({ josh: 6 }); g.react(first ? 'place' : 'room');
+  g.busy = false; g.ui.todo(name, id === 'mall' ? 'Dukaan, stage, film, escalator' : id === 'mandir' ? 'Darshan karo, shaanti se 🙏' : 'Ghoomo, chhedo'); if (first) g.gain({ josh: 6 }); g.react(first ? 'place' : 'room');
 }
 export async function goOut(g: Game) {
   const b = back; if (!b || g.busy) return; if (b.garh) { leavePlace(g); await go(g, 'garh'); return; } g.busy = true; await g.black('<h2>Bahar</h2>', async () => { leavePlace(g); g.P.teleport(b.x, b.z, b.yaw); await g.stream(b.x, b.z, 110); bring(g); }, 0.3); g.busy = false; g.rest();
