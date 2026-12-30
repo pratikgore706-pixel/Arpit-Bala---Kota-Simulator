@@ -144,3 +144,19 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;pointe
 :root:has(#bars.on) :is(#tbtn,#topb,#stick){visibility:hidden}
 
 @media (max-height:480px) and (orientation:landscape){:root:has(#topb:not(.hide)) #memeb{right:calc(206px + var(--sr));top:50px}}
+/* the modes as film posters */
+#title.posters{--gap:clamp(8px,1vw,16px);--pw:min(calc((90vw - var(--sl) - var(--sr) - 5*var(--gap))/6),25vh);background:linear-gradient(0deg,#06070af0,#06070a8c 34%,#06070a00 62%),linear-gradient(90deg,#06070ac4,#06070a40 34%,#06070a00 52%),radial-gradient(ellipse 46vw 60vh at 100% 18%,#06070ae6,#06070a99 50%,#06070a00)}
+#title.posters nav{display:grid;grid-template-columns:repeat(6,var(--pw));gap:var(--gap);left:calc(5vw + var(--sl));max-height:none;overflow:visible}
+#title.posters nav button{width:100%;aspect-ratio:3/4;padding:0;font-size:clamp(17px,1.65vw,27px);color:#fff;border-radius:6px;overflow:hidden;background:#14161d;box-shadow:0 6px 22px #0009;transition:transform .2s,box-shadow .2s;transform-origin:50% 100%}
+#title.posters nav button img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(.85);transition:transform .5s,filter .2s}
+#title.posters nav button:before{left:0;right:0;top:auto;bottom:0;width:auto;height:4px;transform:scaleX(0);z-index:2}
+#title.posters nav button:after{content:"";position:absolute;inset:45% 0 0;background:linear-gradient(0deg,#06070af2 8%,#06070a00)}
+#title.posters nav button span{position:absolute;left:.55em;right:.4em;bottom:.5em;z-index:1;line-height:1;text-wrap:balance;text-shadow:0 1px 6px #000}
+#title.posters nav button.on{transform:scale(1.07);box-shadow:0 0 0 2px var(--hal),0 12px 34px #000c;z-index:1}
+#title.posters nav button.on:before{transform:none}
+#title.posters nav button.on img{filter:none;transform:scale(1.06)}
+#title.posters aside{bottom:auto;top:8vh}
+@media (max-height:520px){#title.posters{--pw:min(calc((90vw - var(--sl) - var(--sr) - 5*var(--gap))/6),26vh)}#title.posters .mark{top:4vh}#title.posters .mark h1{font-size:15.5vh}#title.posters nav{bottom:56px}#title.posters nav button{font-size:clamp(14px,4.4vh,18px)}#title.posters aside{top:5vh;width:38vw}#title.posters aside dl,#title.posters aside .prog{display:none}}
+@media (max-width:760px) and (orientation:portrait){#title.posters{--gap:8px;background:linear-gradient(0deg,#06070af2 0,#06070ab8 50%,#06070a40)}#title.posters .mark{top:4vh}#title.posters .mark h1{font-size:min(17vw,8.4vh)}#title.posters nav{right:calc(5vw + var(--sr));grid-template-columns:repeat(3,1fr);bottom:calc(252px + env(safe-area-inset-bottom,0px))}#title.posters nav button{font-size:clamp(15px,4.6vw,24px);aspect-ratio:auto;height:min(44vw,21.5vh)}#title.posters aside{top:auto;bottom:146px;width:auto}}
+@media (max-width:760px) and (max-height:740px) and (orientation:portrait){#title.posters aside{display:none}#title.posters nav{bottom:calc(150px + env(safe-area-inset-bottom,0px))}}
+@media (min-width:761px) and (orientation:portrait){#title.posters{--pw:min(26vw,24vh)}#title.posters nav{grid-template-columns:repeat(3,var(--pw))}}
