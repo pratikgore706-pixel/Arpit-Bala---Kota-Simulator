@@ -5,7 +5,7 @@ import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { G, letGo, lit } from '../gfx/shared';
 import { photo } from '../gfx/pics';
 import { ease } from '../gfx/slices';
-import { person, shade, smooth } from '../gfx/beam';
+import { own, person, shade, smooth } from '../gfx/beam';
 import { base, cadence, mixPose, POSES, type Pose } from './pose';
 
 const V = () => new THREE.Vector3(), v1 = V(), v2 = V(), v3 = V(), v4 = V(), v5 = V(), v6 = V(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4(), e1 = new THREE.Euler();
@@ -47,8 +47,14 @@ export const oneOfEach = () => Promise.all([...cache].map(async ([n, p]) => { co
 export type Hold = { l?: THREE.Vector3; r?: THREE.Vector3; fl?: THREE.Vector3; fr?: THREE.Vector3; hip?: THREE.Vector3; lean?: number; w: number; /** where the elbows point, as out, up, forward */ pole?: [number, number, number]; /** how closed the hands are; without it they grip */ curl?: number };
 const LIMB = ['upperarm01', 'lowerarm01', 'wrist'] as const, LEG = ['upperleg01', 'lowerleg01', 'foot'] as const;
 
-/** All clothes of a person hang on the same bones. three.js would work out and send those once for each piece, and all of it again for the picture in a wet road. */
-class Bones extends THREE.Skeleton { private at = -1; update() { if (this.at === G.frame) return; this.at = G.frame; super.update(); } }
+/**
+ * All clothes of a person hang on the same bones. three.js would work out and send those once for each piece, and again for every picture in which the person has moved.
+ * Here they are kept by where they are in the person and not in the world, so there is only something to do when the pose changes.
+ */
+class Bones extends THREE.Skeleton { at: THREE.Matrix4[] = []; fresh = true; update() { if (!this.fresh) return; this.fresh = false; const o = this.boneMatrices as Float32Array; for (let i = 0; i < this.at.length; i++) m1.multiplyMatrices(this.at[i], this.boneInverses[i]).toArray(o, i * 16); if (this.boneTexture) this.boneTexture.needsUpdate = true; } }
+const inWorld = THREE.Object3D.prototype.updateMatrixWorld;
+/** Only bones that carry something have to know where in the world they are. Whoever asks for another one uses `joint`. */
+function ifSeen(this: THREE.Object3D, force?: boolean) { if (this.visible) inWorld.call(this, force); }
 /** Hides bones that carry nothing, so that nobody looks through them for things to draw: there are far more bones than things in the streets. */
 function carry(b: THREE.Bone) { const add = b.add; b.visible = false; b.add = function (...l) { for (let q: THREE.Object3D | null = b; q && (q as THREE.Bone).isBone; q = q.parent) q.visible = true; return add.apply(b, l); }; }
 
@@ -56,20 +62,22 @@ function carry(b: THREE.Bone) { const add = b.add; b.visible = false; b.add = fu
 export class Character {
   obj = new THREE.Group(); bones: Record<string, THREE.Bone> = {}; rest: Record<string, THREE.Vector3> = {}; parent: Record<string, string | null> = {}; order: string[] = [];
   pos: Record<string, THREE.Vector3> = {}; q: Record<string, THREE.Quaternion> = {}; pose: Pose = base(); private tgt: Pose = base(); act = 'idle'; a = 0; speed = 0; phase = 0; turn = 0; t = 0; seed = 0; drunk = 0; look: THREE.Vector3 | null = null; private lookY = 0; private lookP = 0; hold: Hold = { w: 0 }; blend = 9;
-  /** small changes added to the pose, for two people who touch */ mod: Partial<Pose> | null = null; private morphs: { m: THREE.Mesh; d: Record<string, number> }[] = []; private blinkT = 2; rag: Ragdoll | null = null; recover = 0; private restHip = 0.93; private toe = 0.17; meshes: THREE.Object3D; lastQ: Record<string, THREE.Quaternion> = {}; mouth = 0; /** sunglasses on or off, for those who own a pair */ private cool = true; get shades() { return this.cool; } set shades(v: boolean) { if (v !== this.cool) { this.cool = v; this.lodAt = -1; } } private parts: { m: THREE.SkinnedMesh; cast: boolean; fine: number; eyewear: boolean; g?: THREE.BufferGeometry[] }[] = []; private lodAt = -1; private loose = false; noShadow = false;
+  /** small changes added to the pose, for two people who touch */ mod: Partial<Pose> | null = null; private morphs: { m: THREE.Mesh; d: Record<string, number> }[] = []; private blinkT = 2; rag: Ragdoll | null = null; recover = 0; private restHip = 0.93; private toe = 0.17; meshes: THREE.Object3D; lastQ: Record<string, THREE.Quaternion> = {}; mouth = 0; /** sunglasses on or off, for those who own a pair */ private cool = true; get shades() { return this.cool; } set shades(v: boolean) { if (v !== this.cool) { this.cool = v; this.lodAt = -1; } } private parts: { m: THREE.SkinnedMesh; cast: boolean; fine: number; eyewear: boolean; /** hidden in the head for all who do not see the face */ inner: boolean; g?: THREE.BufferGeometry[] }[] = []; /** every bone, what it hangs on, and its place in the person */ private tree: { b: THREE.Bone; up: THREE.Matrix4; at: THREE.Matrix4 }[] = []; private sets: Bones[] = []; private faced = true; private lodAt = -1; private loose = false; noShadow = false;
   constructor(tpl: Tpl, public name: string) {
-    this.meshes = SkeletonUtils.clone(tpl.scene); this.obj.add(this.meshes); this.meshes.updateMatrixWorld(true); this.seed = Math.random() * 10; const wp = V(), sets: Bones[] = [];
-    this.meshes.traverse((o: any) => { if (o.isBone) { const p = o.parent?.isBone ? o.parent.name : null; this.bones[o.name] = o; this.parent[o.name] = p; this.order.push(o.name); this.rest[o.name] = o.getWorldPosition(V()); this.pos[o.name] = V(); this.q[o.name] = new THREE.Quaternion(); void wp; } if (o.isMesh && o.morphTargetDictionary) this.morphs.push({ m: o, d: o.morphTargetDictionary }); if (o.isSkinnedMesh) { const k = o.skeleton as THREE.Skeleton; let s = sets.find((q) => q.bones.length === k.bones.length && k.bones.every((b, i) => b === q.bones[i] && k.boneInverses[i].equals(q.boneInverses[i]))); if (!s) sets.push((s = new Bones(k.bones, k.boneInverses))); o.skeleton = s; o.updateMatrix(); o.matrixAutoUpdate = false; } if (o.isBone && !o.getObjectByProperty('isMesh', true)) carry(o);
-      if (o.isMesh) { o.boundingSphere = AROUND; o.intersectsFrustum = person; o.onAfterShadow = smooth; this.parts.push({ m: o, g: LODS.get(o.geometry), cast: o.castShadow, eyewear: /^(lens|frame)/.test(o.name) || /^(lens|frame)/.test(o.parent?.name ?? ''), fine: /eye|teeth|tongue|lash/.test(o.name) ? 10 : /hair$|beard|frame|lens/.test(o.name) ? 24 : 1e9 }); } });
-    this.restHip = this.rest['upperleg01_L'].y; this.toe = this.rest['toe1-1_L']?.z - this.rest['foot_L'].z || 0.15;
+    this.meshes = SkeletonUtils.clone(tpl.scene); this.obj.add(this.meshes); this.meshes.updateMatrixWorld(true); this.seed = Math.random() * 10; const sets = this.sets, at = new Map<THREE.Object3D, THREE.Matrix4>(); this.obj.updateMatrixWorld = ifSeen;
+    this.meshes.traverse((o: any) => { if (o.isBone) { const p = o.parent?.isBone ? o.parent.name : null; this.bones[o.name] = o; this.parent[o.name] = p; this.order.push(o.name); this.rest[o.name] = o.getWorldPosition(V()); this.pos[o.name] = V(); this.q[o.name] = new THREE.Quaternion(); const m = o.matrixWorld.clone(); this.tree.push({ b: o, up: at.get(o.parent) ?? o.parent.matrixWorld.clone(), at: m }); at.set(o, m); o.updateMatrixWorld = ifSeen; } if (o.isMesh && o.morphTargetDictionary) this.morphs.push({ m: o, d: o.morphTargetDictionary }); if (o.isSkinnedMesh) { const k = o.skeleton as THREE.Skeleton; let s = sets.find((q) => q.bones.length === k.bones.length && k.bones.every((b, i) => b === q.bones[i] && k.boneInverses[i].equals(q.boneInverses[i]))); if (!s) sets.push((s = new Bones(k.bones, k.boneInverses))); o.skeleton = s; o.bindMatrixInverse.copy(o.matrixWorld).invert(); o.updateMatrixWorld = inWorld; o.updateMatrix(); o.matrixAutoUpdate = false; } if (o.isBone && !o.getObjectByProperty('isMesh', true)) carry(o);
+      if (o.isMesh) { o.boundingSphere = AROUND; o.intersectsFrustum = person; o.onAfterShadow = smooth; this.parts.push({ m: o, g: LODS.get(o.geometry), cast: o.castShadow, eyewear: /^(lens|frame)/.test(o.name) || /^(lens|frame)/.test(o.parent?.name ?? ''), inner: /^eye_|teeth|tongue/.test(o.name), fine: /eye|teeth|tongue|lash/.test(o.name) ? 10 : /hair$|beard|frame|lens/.test(o.name) ? 24 : 1e9 }); } });
+    for (const s of sets) s.at = s.bones.map((b) => at.get(b) ?? b.matrixWorld.clone()); this.restHip = this.rest['upperleg01_L'].y; this.toe = this.rest['toe1-1_L']?.z - this.rest['foot_L'].z || 0.15;
   }
   /** How much of a person is drawn at a distance: fewer triangles, then no lashes and loose hair, then no shadow. Far people are left out of road reflections (layer 1). */
   static scale = 1;
   lod(d: number) {
     if (d > 4) d *= Character.scale;
     const k = d < 3 ? 0 : d < 9 ? 1 : d < 13 ? 2 : d < 24 ? 3 : d < 30 ? 4 : 5; if (k === this.lodAt) return; this.lodAt = k; const g = k < 2 ? k : k === 2 ? 1 : k === 3 ? 2 : 3;
-    for (const { m, cast, fine, eyewear, g: l } of this.parts) { m.visible = (k < 2 || (k < 4 ? fine > 10 : fine > 24)) && (this.cool || !eyewear); m.castShadow = cast && k < 5 && !this.noShadow; if (l) { m.geometry = m.userData.now = m.userData.shape = l[g]; m.userData.rough = l[g < 2 ? g + 1 : g]; } if (m.castShadow) shade(m, m.userData.rough ?? m.geometry); m.layers.set(k < 4 && fine > 24 ? 0 : 1); }
+    for (const { m, cast, fine, eyewear, inner, g: l } of this.parts) { m.visible = (k < 2 || (k < 4 ? fine > 10 : fine > 24)) && (this.cool || !eyewear) && (this.faced || !inner); m.castShadow = cast && k < 5 && !this.noShadow; if (l) { m.geometry = m.userData.now = m.userData.shape = l[g]; m.userData.rough = l[g < 2 ? g + 1 : g]; } own(m); if (m.castShadow) shade(m, m.userData.rough ?? m.geometry); m.layers.set(k < 4 && fine > 24 ? 0 : 1); }
   }
+  /** Eyes, teeth and tongue are left out for whoever stands behind this person. */
+  face(eye: THREE.Vector3) { if (this.lodAt > 1) return; const p = this.obj.position, f = v1.set(0, 0, 1).applyQuaternion(this.q['head']).applyQuaternion(this.obj.quaternion), d = v2.set(eye.x - p.x, eye.y - p.y - 1.5, eye.z - p.z), on = d.length() < 0.6 || f.dot(d.normalize()) > -0.25; if (on !== this.faced) { this.faced = on; this.lodAt = -1; } }
   play(act: string, blend = 9) { if (this.act !== act) { this.act = act; this.a = 0; } this.blend = blend; return this; }
   private fk(b: string) { const p = this.parent[b]; if (p) this.pos[b].copy(this.rest[b]).sub(this.rest[p]).applyQuaternion(this.q[p]).add(this.pos[p]); }
   /** two-bone solve in character space */
@@ -108,9 +116,11 @@ export class Character {
   }
   private commit(dt: number) {
     const f = this.recover > 0 ? 1 - Math.exp(-7 * dt) : 1; if (this.recover > 0) this.recover -= dt;
-    for (const b of this.order) { const o = this.bones[b], p = this.parent[b]; if (p) q1.copy(this.q[p]).invert().multiply(this.q[b]); else { q1.copy(this.q[b]); const t = v1.copy(this.pos[b]); if (o.parent) o.parent.getWorldScale(v2); if (f < 1) o.position.lerp(t, f); else o.position.copy(t); } if (f < 1) o.quaternion.slerp(q1, f); else o.quaternion.copy(q1); }
-    const P = this.pose; for (const { m, d } of this.morphs) { const I = m.morphTargetInfluences!; const set = (n: string, v: number) => { if (d[n] !== undefined) I[d[n]] = Math.max(0, Math.min(1.2, v)); }; set('smile', P.smile); set('open', P.open * 0.8); set('blink', P.blink); set('brow_up', P.brow); set('brow_down', -P.brow); set('pucker', P.pucker); set('sad', P.sad); }
+    for (const b of this.order) { const o = this.bones[b], p = this.parent[b]; if (p) q1.copy(this.q[p]).invert().multiply(this.q[b]); else { q1.copy(this.q[b]); const t = v1.copy(this.pos[b]); if (f < 1) o.position.lerp(t, f); else o.position.copy(t); } if (f < 1) o.quaternion.slerp(q1, f); else o.quaternion.copy(q1); }
+    this.settle(); const P = this.pose; for (const { m, d } of this.morphs) { const I = m.morphTargetInfluences!; const set = (n: string, v: number) => { if (d[n] !== undefined) I[d[n]] = Math.max(0, Math.min(1.2, v)); }; set('smile', P.smile); set('open', P.open * 0.8); set('blink', P.blink); set('brow_up', P.brow); set('brow_down', -P.brow); set('pucker', P.pucker); set('sad', P.sad); }
   }
+  /** Works out where the bones are. Also needed after one was moved by hand. */
+  settle() { for (const { b, up, at } of this.tree) { b.updateMatrix(); at.multiplyMatrices(up, b.matrix); } for (const s of this.sets) s.fresh = true; }
   /** Where the lips are, from the joint of the head (measured on the model). */
   lips(out = V()) { const o = this.bones['head']; o.updateWorldMatrix(true, false); return out.set(0, -0.0265, this.name === 'ira' ? 0.1155 : 0.13).applyMatrix4(o.matrixWorld); }
   /** world position of a joint */

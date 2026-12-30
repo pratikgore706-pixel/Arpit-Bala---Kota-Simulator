@@ -22,7 +22,7 @@ export class SkinBuf extends Buf {
   lay: number[] = []; private cur = 0;
   as(k: number) { if (k !== this.cur) { this.mark(); this.cur = k; } return this; }
   private mark() { for (let i = this.lay.length, n = this.verts; i < n; i++) this.lay.push(this.cur); }
-  geo() { this.mark(); const g = super.geo(); g.setAttribute('sheet', new THREE.BufferAttribute(Uint8Array.from(this.lay), 1)); this.lay = []; return g; }
+  geo(own = true) { this.mark(); const g = super.geo(own); g.setAttribute('sheet', new THREE.BufferAttribute(new Uint8Array(this.lay), 1)); this.lay = []; return g; }
 }
 /** Looks like a buffer of its own, but writes one sheet of the shared one. */
 export class SkinView extends Buf {
@@ -38,8 +38,8 @@ export const views = (to: SkinBuf) => Object.fromEntries(NAMES.map((n, i) => [n,
 /** Loads pictures into the sheets of an array texture as they arrive. */
 function stack(suffix: string, srgb: boolean, base: number[]) {
   const S = G.small ? 256 : 512, n = FILES.length, d = new Uint8Array(S * S * 4 * n); for (let i = 0; i < d.length; i += 4) { d[i] = base[0]; d[i + 1] = base[1]; d[i + 2] = base[2]; d[i + 3] = 255; }
-  const t = new THREE.DataArrayTexture(d, S, S, n); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true;
-  let left = n; FILES.forEach(async (f, k) => { const url = `tex/${f}${suffix}.webp`, done = () => { if (!--left) t.needsUpdate = true; }, at = k * S * S * 4, q = await colours(url, S); if (q) { d.set(new Uint8Array(q), at); done(); return; } const im = new Image(); im.onerror = done; im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d', { willReadFrequently: true })!; g.translate(0, S); g.scale(1, -1); g.drawImage(im, 0, 0, S, S); d.set(g.getImageData(0, 0, S, S).data, at); done(); }; im.src = url; });
+  const t = new THREE.DataArrayTexture(d, S, S, n); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; /* once all have come, the copy on the graphics card is enough */ t.onUpdate = () => { if (!left) (t.image as { data: Uint8Array | null }).data = null; };
+  const all = () => (t.image as { data: Uint8Array }).data; let left = n; FILES.forEach(async (f, k) => { const url = `tex/${f}${suffix}.webp`, done = () => { if (!--left) t.needsUpdate = true; }, at = k * S * S * 4, q = await colours(url, S); if (q) { all().set(new Uint8Array(q), at); done(); return; } const im = new Image(); im.onerror = done; im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d', { willReadFrequently: true })!; g.translate(0, S); g.scale(1, -1); g.drawImage(im, 0, 0, S, S); all().set(g.getImageData(0, 0, S, S).data, at); done(); }; im.src = url; });
   return t;
 }
 export function skinMat() {

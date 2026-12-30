@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 
+const NONE = new Float32Array(0);
 /** Growing vertex buffer. Quads and boxes are pushed in, one geometry comes out. */
 export class Buf {
   p: number[] = []; n: number[] = []; u: number[] = []; c: number[] = []; i: number[] = [];
@@ -54,10 +55,11 @@ export class Buf {
     }
     return [...out.values()].map((e) => e[0]);
   }
-  /** Makes the geometry and lets go of the lists: a small function that once wrote into them may live as long as a material does, and would keep them all in memory. */
-  geo() {
-    const g = this.make(); this.p = []; this.n = []; this.u = []; this.c = []; this.i = []; return g;
+  /** Makes the geometry and lets go of the lists: a small function that once wrote into them may live as long as a material does, and would keep them all in memory. `own`: with arrays of its own and a sphere around it. A shared buffer needs neither, it takes the numbers out of the lists as they are. */
+  geo(own = true) {
+    const g = own ? this.make() : this.raw(); this.p = []; this.n = []; this.u = []; this.c = []; this.i = []; return g;
   }
+  private raw() { const g = new THREE.BufferGeometry(), as = (l: number[], n: number) => { const a = new THREE.BufferAttribute(NONE, n) as unknown as { array: number[]; count: number }; a.array = l; a.count = l.length / n; return a as unknown as THREE.BufferAttribute; }; g.setAttribute('position', as(this.p, 3)); g.setAttribute('normal', as(this.n, 3)); g.setAttribute('uv', as(this.u, 2)); g.setAttribute('color', as(this.c, 3)); g.index = as(this.i, 1); return g; }
   private make() {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
     g.setIndex(this.verts > 65535 ? new THREE.Uint32BufferAttribute(this.i, 1) : new THREE.Uint16BufferAttribute(this.i, 1)); 

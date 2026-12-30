@@ -16,14 +16,14 @@ export const WIN = { panes: 0, curtain: 1, slide: 2, door: 3, blind: 4, old: 5, 
 
 /** Openings only. Turns the cell numbers in the uvs into what the shader needs: size in metres, a seed and the kind. */
 export class WinBuf extends Buf {
-  geo() {
+  geo(own = true) {
     const n = this.verts, w = new Float32Array(n * 4), u = new Float32Array(n * 2);
     for (let i = 0; i + 3 < n; i += 4) {
       const p = this.p, a = i * 3, b = a + 3, d = a + 9, W = Math.hypot(p[b] - p[a], p[b + 1] - p[a + 1], p[b + 2] - p[a + 2]), H = Math.hypot(p[d] - p[a], p[d + 1] - p[a + 1], p[d + 2] - p[a + 2]);
       const lo = Math.min(this.u[i * 2], this.u[i * 2 + 2]), kind = Math.min(3, Math.floor(lo * 4 + 0.02)) + 4 * Math.max(0, 3 - Math.floor(this.u[i * 2 + 1] * 4 + 0.02)), s = Math.sin(p[a] * 12.9898 + p[a + 1] * 37.719 + p[a + 2] * 78.233) * 43758.5453, sd = s - Math.floor(s);
       for (let q = 0; q < 4; q++) { w.set([W, H, sd, kind], (i + q) * 4); u[(i + q) * 2] = q === 1 || q === 2 ? 1 : 0; u[(i + q) * 2 + 1] = q > 1 ? 1 : 0; }
     }
-    const g = super.geo(); g.setAttribute('uv', new THREE.BufferAttribute(u, 2)); g.setAttribute('win', new THREE.BufferAttribute(w, 4)); return g;
+    const g = super.geo(own); g.setAttribute('uv', new THREE.BufferAttribute(u, 2)); g.setAttribute('win', new THREE.BufferAttribute(w, 4)); return g;
   }
 }
 

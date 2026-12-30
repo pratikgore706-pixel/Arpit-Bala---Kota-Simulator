@@ -12,6 +12,12 @@ function panel() {
   g.fillStyle = NEON; g.font = '82px "Rozha One"'; g.save(); g.translate(256, 440); g.scale(1.1, 1); g.fillText('AILAAN', 0, 0); g.restore(); g.font = '700 25px "Baloo 2"'; g.fillText('SAPNE YAHIN BIKTE HAIN', 256, 486); g.font = '800 80px "Baloo 2"'; g.fillText('27', 256, 676);
   const t = new Painted(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
+/** Things of the same stuff as one, so that the bag is drawn in three goes and not in ten. */
+function joined(l: THREE.Mesh[]) {
+  const all = { position: [] as number[], normal: [] as number[], uv: [] as number[] }, ix: number[] = []; let n = 0;
+  for (const o of l) { o.updateMatrix(); const q = o.geometry.clone().applyMatrix4(o.matrix), c = q.attributes.position.count; for (const k of ['position', 'normal', 'uv'] as const) for (const v of q.attributes[k].array) all[k].push(v); for (let i = 0; i < (q.index?.count ?? c); i++) ix.push(n + (q.index ? q.index.array[i] : i)); n += c; }
+  const g = new THREE.BufferGeometry(), m = new THREE.Mesh(g, l[0].material); g.setAttribute('position', new THREE.Float32BufferAttribute(all.position, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(all.normal, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(all.uv, 2)); g.setIndex(ix); m.castShadow = m.receiveShadow = true; return m;
+}
 /** The famous coaching bag, on both shoulders. */
 export function wearBag(ch: Character) {
   const g = new THREE.Group(), cloth = lit(new THREE.MeshStandardMaterial({ color: CLOTH, roughness: 0.86 }), {}), neon = lit(new THREE.MeshStandardMaterial({ color: NEON, roughness: 0.7 }), {}), face = lit(new THREE.MeshStandardMaterial({ map: panel(), roughness: 0.82 }), {});
@@ -23,5 +29,6 @@ export function wearBag(ch: Character) {
   const tube = (pts: number[][], r: number, m: THREE.Material, flat = 1) => { const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((q) => new THREE.Vector3(...(q as [number, number, number])))), 22, r, 7); void flat; return add(geo, m); };
   for (const q of [-1, 1]) { const S = [[0.062, 1.39, -0.125], [0.085, 1.475, -0.07], [0.105, 1.485, 0.0], [0.118, 1.43, 0.075], [0.13, 1.32, 0.118], [0.145, 1.2, 0.118], [0.17, 1.1, 0.06], [0.165, 1.03, -0.05], [0.14, 1.0, -0.14]]; tube(S.map(([x, y, z]) => [x * q, y, z]), 0.015, cloth); tube(S.slice(0, 7).map(([x, y, z]) => [(x + 0.013) * q, y + 0.004, z + 0.006]), 0.0045, neon); }
   tube([[-0.035, Y + h, B - 0.03], [-0.03, Y + h + 0.045, B - 0.04], [0.03, Y + h + 0.045, B - 0.04], [0.035, Y + h, B - 0.03]], 0.009, cloth); tube([[-w - 0.008, Y + 0.02, B - 0.02], [-w - 0.012, Y + h - 0.13, B - 0.02], [-w * 0.5, Y + h + 0.005, B - 0.02], [w * 0.5, Y + h + 0.005, B - 0.02], [w + 0.012, Y + h - 0.13, B - 0.02], [w + 0.008, Y + 0.02, B - 0.02]], 0.005, neon);
+  const parts = g.children as THREE.Mesh[]; g.children = []; for (const m of [cloth, neon, face]) g.add(joined(parts.filter((q) => q.material === m)));
   const bone = ch.bones['spine02'], o = new THREE.Matrix4().copy(bone.matrixWorld).invert(); g.applyMatrix4(o); bone.add(g); return g;
 }

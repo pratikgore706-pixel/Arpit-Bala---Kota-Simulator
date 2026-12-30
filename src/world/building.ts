@@ -10,6 +10,7 @@ import { WinBuf } from '../gfx/window';
 import { GLASS, ROOM, SHELF } from '../gfx/rooms';
 import { SHEETS, SkinBuf, views, type SheetName } from '../gfx/skin';
 import type { Lamp } from '../gfx/lightgrid';
+import type { Steps } from '../gfx/slices';
 import * as THREE from 'three';
 
 export type Bld = { id: number; kind: string; floors: number; shops: string[]; fr: number; pts: Float32Array; name?: string; /** real names on the ground floor, in the order of `shops` */ shopNames?: string[]; /** carries a real name, so nothing bad may happen here */ real?: boolean; /** a made-up place of the story, with its own board */ story?: boolean; /** school or coaching, or whose temple */ sub?: string; /** classes, libraries, gyms and clinics on the upper floors: kind and name */ up?: [string, string][]; /** which way the street is */ face?: number[]; cx: number; cz: number; r: number; h: number; keep?: { x: number; z: number; ry: number; kind: string }[]; doors: { x: number; z: number; nx: number; nz: number; kind: string; sign: number; label: string }[] };
@@ -37,7 +38,10 @@ const raw = (b: Bld) => S0(b.id + 71) < 0.1, BRICK = [0.85, 0.8, 0.78], CEMENT =
 /** The board of a hostel goes with the building: metal panels and light boxes on new ones, printed flex and paint on old ones. */
 function boardOf(b: Bld, acc: number[]) { const h = S0(b.id + 61), d = '#' + new THREE.Color().setRGB(...(acc.map((v) => v * 0.55) as [number, number, number])).getHexString(), a = '#' + new THREE.Color().setRGB(...(acc as [number, number, number])).getHexString(); if (b.floors < 4) return undefined; return h < 0.3 ? { bg: d, ink: h < 0.12 ? '#e9c36c' : '#f3f0e6', st: PANEL } : h < 0.45 ? { bg: '#efece4', ink: a, st: PANEL } : h < 0.6 ? { bg: '#f6f4ee', ink: a, st: BOX } : h < 0.72 ? { bg: a, ink: '#ffffff', st: BOX } : h < 0.82 ? { bg: a, ink: '#ffffff', st: FLEX } : undefined; }
 /** Builds one house, hostel or institute from its footprint. `near` collects detail that is only drawn close by. */
-export function building(b: Bld, far: Bufs, near: Bufs, lamps: Lamp[]) {
+/** Only the doors of a house, for one that nobody has come near yet. */
+export function doorsOf(b: Bld) { if (!b.doors.length) for (const _ of building(b, noBufs(), noBufs(), [])) void _; return b.doors; }
+/** One house. It stops after every wall and every other floor, because a large hostel takes longer than a frame may on a weak phone. */
+export function* building(b: Bld, far: Bufs, near: Bufs, lamps: Lamp[]): Steps {
   if (b.kind === 'temple') return mandir(b, far, near, lamps); if (b.name === 'CITY MALL') return cityMall(b, far, near, lamps);
   const names = far.name as NameBuf, sheet = (s: number) => (s >= BOARD ? names : far.sign), uvOf = (s: number) => { if (s >= BOARD) return names.uv(s); const c = s % SIGN_COLS, q = Math.floor(s / SIGN_COLS); return [c / SIGN_COLS, 1 - (q + 1) / SIGN_ROWS, (c + 1) / SIGN_COLS, 1 - q / SIGN_ROWS]; }, shine = (s: number) => s >= BOARD || signLit(s);
   const coach = b.kind === 'coaching', host = b.kind === 'hostel' || b.kind === 'hotel', G = b.kind === 'hospital' ? 3.8 : coach ? 4 : 3.3, H = b.h, look = lookOf(b), body = look.body, acc = look.acc, tr = look.trim, bare = home(b) && raw(b), own = (b.real || b.story) && b.name && !b.name.startsWith('AILAAN') && signNamed(b.name) < 0 ? names.put(b.sub ?? b.kind, b.name, b.id, b.cx, b.cz, { ar: host ? 5 : 4, style: host ? boardOf(b, acc) : undefined }) : signNamed(b.name);
@@ -50,7 +54,7 @@ export function building(b: Bld, far: Bufs, near: Bufs, lamps: Lamp[]) {
   // the name goes on the widest side that faces a street, and a smaller one on the other street of a corner plot
   let wide = -1; for (let e = 0, m = 2.4; e < n; e++) { const L = Math.hypot(b.pts[((e + 1) % n) * 2] - b.pts[e * 2], b.pts[((e + 1) % n) * 2 + 1] - b.pts[e * 2 + 1]); if (((b.fr >> (2 * e)) & 3) === 1 && L >= m) { m = L; wide = e; } }
   for (let e = 0; e < n; e++) {
-    const x0 = b.pts[e * 2], z0 = b.pts[e * 2 + 1], x1 = b.pts[((e + 1) % n) * 2], z1 = b.pts[((e + 1) % n) * 2 + 1], L = Math.hypot(x1 - x0, z1 - z0); if (L < 0.3) continue;
+    const x0 = b.pts[e * 2], z0 = b.pts[e * 2 + 1], x1 = b.pts[((e + 1) % n) * 2], z1 = b.pts[((e + 1) % n) * 2 + 1], L = Math.hypot(x1 - x0, z1 - z0); if (L < 0.3) continue; if (e) yield;
     // footprints run counter-clockwise in (x, z), so walk the edge backwards to keep faces pointing out
     const r = [(x0 - x1) / L, (z0 - z1) / L], f = [-r[1], r[0]], o = [x1, 0, z1], st = (b.fr >> (2 * e)) & 3; if (st === 1) streets.push(e);
     const P = (x: number, y: number, z = 0) => [o[0] + r[0] * x + f[0] * z, y, o[2] + r[1] * x + f[1] * z];
@@ -60,7 +64,7 @@ export function building(b: Bld, far: Bufs, near: Bufs, lamps: Lamp[]) {
       if (st === 3 && L > 3) { const m = Math.floor(L / 3.2); for (let k = 2; k < b.floors; k++) for (let q = 0; q < m; q++) if (S2() < 0.75) { const x = ((q + 0.5) * L) / m, y = G + (k - 1) * FH + 1; far.win.quad(P(x - 0.45, y, 0.02), P(x + 0.45, y, 0.02), P(x + 0.45, y + 1.15, 0.02), P(x - 0.45, y + 1.15, 0.02), cellW(S2, 0.2)); } }
       if ((st === 0 || st === 3) && coach && L > 4) { glassSide(b, L, G, P, o, r, f, acc, far, near); continue; }
       const paint = st === 0 && b.kind !== 'shed' && L > 5.5 && R() < 0.42; if (paint) { const w = Math.min(L * 0.72, 6.4), x = L * (0.3 + R() * 0.4), y = 0.55 + R() * 0.3, x0 = Math.max(0.3, Math.min(L - w - 0.3, x - w / 2)), i = Math.floor(R() * 8), u = (i % 2) / 2, v = 1 - ((i >> 1) + 1) / 4; far.ad.quad(P(x0, y, 0.02), P(x0 + w, y, 0.02), P(x0 + w, y + w / 2, 0.02), P(x0, y + w / 2, 0.02), [u + 0.002, v + 0.002, u + 0.498, v + 0.248]); }
-      if (st === 0 && b.kind !== 'shed' && L > 1.6) sideWall(b, L, H, G, paint, P, o, r, f, sc, tr, far, near, side);
+      if (st === 0 && b.kind !== 'shed' && L > 1.6) yield* sideWall(b, L, H, G, paint, P, o, r, f, sc, tr, far, near, side);
       continue;
     }
     // ---------- street front
@@ -108,7 +112,7 @@ export function building(b: Bld, far: Bufs, near: Bufs, lamps: Lamp[]) {
     }
     if (!shopN && !host) near.wall.box(o, r, f, 0, L, 0, plinth, 0, 0.06, GREY, 0.33, 1 | 16);
     // ---------- upper floors
-    const F: Front = { b, L, H, G, FH, bays, bw, P, o, r, f, far, near, look, R: S2, first, door: entry }; front(F);
+    const F: Front = { b, L, H, G, FH, bays, bw, P, o, r, f, far, near, look, R: S2, first, door: entry }; yield* front(F); yield;
     near.flat.tube(P(L - 0.14, 0, 0.09), P(L - 0.14, H, 0.09), 0.05, hex('#7d7a70'), 5);
     const put = (s: number, x: number, y: number, w: number, h: number, z: number, d = 0.12) => { sheet(s).quad(P(x, y, z), P(x + w, y, z), P(x + w, y + h, z), P(x, y + h, z), uvOf(s)); far.flat.box(o, r, f, x - 0.04, x + w + 0.04, y - 0.04, y + h + 0.04, z - d, z - 0.006, DARK, 1, 1 | 4 | 8 | 16 | 32); };
     // ---------- name boards
@@ -129,6 +133,7 @@ export function building(b: Bld, far: Bufs, near: Bufs, lamps: Lamp[]) {
     if (R() < 0.4) { const y = 4.6 + R() * 2; near.flat.tube(P(L * R(), y, 0.12), P(L * R(), y + 0.3, 0.12), 0.018, DARK); }
   }
   // ---------- roof
+  yield;
   const pts = Array.from({ length: n }, (_, k) => new THREE.Vector2(b.pts[k * 2], b.pts[k * 2 + 1])); const tri = THREE.ShapeUtils.triangulateShape(pts, []); const k0 = far.wall.verts, rc = GREY.map((v) => v * 0.8);
   for (const p of pts) { far.wall.p.push(p.x, H, p.y); far.wall.n.push(0, 1, 0); far.wall.u.push(p.x * 0.33, p.y * 0.33); far.wall.c.push(...rc); }
   for (const t of tri) { const a = pts[t[0]], bb = pts[t[1]], c = pts[t[2]], up = (bb.x - a.x) * (c.y - a.y) - (bb.y - a.y) * (c.x - a.x) < 0; far.wall.i.push(k0 + t[0], k0 + t[up ? 1 : 2], k0 + t[up ? 2 : 1]); }
@@ -136,7 +141,7 @@ export function building(b: Bld, far: Bufs, near: Bufs, lamps: Lamp[]) {
   const ph = 0.9; for (let e = 0; e < n; e++) { const x0 = b.pts[e * 2], z0 = b.pts[e * 2 + 1], x1 = b.pts[((e + 1) % n) * 2], z1 = b.pts[((e + 1) % n) * 2 + 1], L = Math.hypot(x1 - x0, z1 - z0); if (L < 0.4) continue; const r = [(x0 - x1) / L, (z0 - z1) / L], f = [-r[1], r[0]]; const on = ((b.fr >> (2 * e)) & 3) === 1 && !bare; far[on ? 'wall' : side].box([x1, H, z1], r, f, 0, L, 0, ph, -0.14, 0.04, on ? body : sc, 0.33, 1 | 2 | 16); near.cemen.box([x1, H, z1], r, f, 0, L, ph, ph + 0.05, -0.18, 0.08, [0.62, 0.6, 0.56], 0.33, 61); }
   const e0 = streets[0] ?? 0, ax = b.pts[e0 * 2], az = b.pts[e0 * 2 + 1], bx = b.pts[((e0 + 1) % n) * 2], bz = b.pts[((e0 + 1) % n) * 2 + 1], el = Math.hypot(bx - ax, bz - az) || 1;
   const inside = (x: number, z: number, m: number) => { for (let e = 0; e < n; e++) { const j = (e + 1) % n, dx = b.pts[j * 2] - b.pts[e * 2], dz = b.pts[j * 2 + 1] - b.pts[e * 2 + 1], l = Math.hypot(dx, dz) || 1; if ((-(dz) * (x - b.pts[e * 2]) + dx * (z - b.pts[e * 2 + 1])) / l < m) return false; } return true; };
-  roofTop({ far, near, look, R: S2 }, b.cx, b.cz, H, b.r, [(ax - bx) / el, (az - bz) / el], host, b.floors, body, host && b.floors > 4, inside);
+  yield; roofTop({ far, near, look, R: S2 }, b.cx, b.cz, H, b.r, [(ax - bx) / el, (az - bz) / el], host, b.floors, body, host && b.floors > 4, inside);
 }
 /** The thickness of the wall around a deep opening. */
 function reveal(P: (x: number, y: number, z?: number) => number[], far: Bufs, a: number, b: number, y0: number, y1: number, d: number, c: number[]) {
@@ -166,14 +171,14 @@ function strand(P: (x: number, y: number, z?: number) => number[], nb: Bufs, xa:
   if (Math.abs(yb - ya) > Math.abs(xb - xa)) nb.flat.quad(P(xa - w / 2, ya, z), P(xa + w / 2, ya, z), P(xb + w / 2, yb, z), P(xb - w / 2, yb, z), [0, 0, 1, 1], c); else nb.flat.quad(P(xa, ya - w / 2, z), P(xb, yb - w / 2, z), P(xb, yb + w / 2, z), P(xa, ya + w / 2, z), [0, 0, 1, 1], c);
 }
 /** The sides and backs that face open ground: small windows, bathroom vents, balconies, coolers, pipes, cables, damp and hoardings. */
-function sideWall(b: Bld, L: number, H: number, G: number, paint: boolean, P: (x: number, y: number, z?: number) => number[], o: number[], r: number[], f: number[], wc: number[], tr: number[], far: Bufs, near: Bufs, side: SheetName) {
+function* sideWall(b: Bld, L: number, H: number, G: number, paint: boolean, P: (x: number, y: number, z?: number) => number[], o: number[], r: number[], f: number[], wc: number[], tr: number[], far: Bufs, near: Bufs, side: SheetName): Steps {
   const skin = near[side], S_ = lookOf(b);
   const S = rng(b.id * 7 + Math.round(L * 10) + Math.round(o[0]) * 3 + Math.round(o[2])), m = Math.max(1, Math.round(L / 2.6)), bw = L / m, big = b.floors > 2 && L > 6.5 && S() < 0.38, bk = big ? 1 + Math.floor(S() * Math.max(1, b.floors - 3)) : -9, balcony = b.floors > 1 && L > 5 && S() < 0.6 ? Math.floor(S() * m) : -1, rail = [1, 2, 5, 4, 0, 1, 2, 1][Math.floor(S() * 8)], vent = Math.floor(S() * m), Q = { b, L, H, G, FH, bays: m, bw, P, o, r, f, far, near, look: S_, R: S, first: false };
   // damp rising from the ground, and a painted dado
   { const y = 0.9 + S() * 0.9, bu = far[side]; bu.quad(P(0, 0, 0.008), P(L, 0, 0.008), P(L, y, 0.008), P(0, y, 0.008), [0, 0, L * 0.33, y * 0.33], wc); const n = bu.c.length; for (let q = 12; q > 6; q--) bu.c[n - q] *= 0.56; }
   if (big) { const w = Math.min(L * 0.8, 8.5), h = w / 2, y = G + (bk - 1) * FH + 0.5, x = (L - w) / 2, k = Math.floor(S() * 8); if (y + h < H + 0.6) { far.banner.quad(P(x, y, 0.16), P(x + w, y, 0.16), P(x + w, y + h, 0.16), P(x, y + h, 0.16), [(k % 4) / 4, 1 - ((k >> 2) + 1) / 2, ((k % 4) + 1) / 4, 1 - (k >> 2) / 2]); near.flat.box(o, r, f, x - 0.05, x + w + 0.05, y - 0.05, y + h + 0.05, 0.03, 0.15, DARK, 1, 4 | 8 | 16 | 32); } else drip(P, skin, L * 0.3, H, 0.8, 2.2, wc); }
   const y0 = G + (bk - 1) * FH, y1 = y0 + 0.5 + Math.min(L * 0.8, 8.5) / 2;
-  for (let k = 0; k < b.floors; k++) { const y = k ? G + (k - 1) * FH : 0;
+  for (let k = 0; k < b.floors; k++) { const y = k ? G + (k - 1) * FH : 0; if (k && k % 2 === 0) yield;
     if (k) near.wall.box(o, r, f, 0, L, y - 0.08, y + 0.03, 0, 0.05, wc.map((v) => v * 0.8), 0.33, 1 | 16 | 32);
     for (let q = 0; q < m; q++) { const x = (q + 0.5) * bw, t = S(), u = S(); if (big && y + 2.4 > y0 + 0.4 && y + 0.8 < y1) continue; if (!k && (paint || t < 0.3)) { if (!paint && t < 0.14) { const c = Math.floor(u * 8), w = Math.min(1.3, bw * 0.8); near.banner.quad(P(x - w / 2, 1.1, 0.03), P(x + w / 2, 1.1, 0.03), P(x + w / 2, 1.1 + w / 2, 0.03), P(x - w / 2, 1.1 + w / 2, 0.03), [(c % 4) / 4, 1 - ((c >> 2) + 1) / 2, ((c % 4) + 1) / 4, 1 - (c >> 2) / 2]); } continue; }
       if (q === balcony && k) { const a = Math.max(0.1, x - 1.3), z = Math.min(L - 0.1, x + 1.3); far.win.quad(P(x - 0.75, y + 0.06, 0.02), P(x + 0.1, y + 0.06, 0.02), P(x + 0.1, y + 2.2, 0.02), P(x - 0.75, y + 2.2, 0.02), cell(u < 0.3 ? 14 : 6)); near.wall.box(o, r, f, a, z, y - 0.12, y + 0.02, 0, 0.95, GREY); railing(Q, a + 0.02, z - 0.02, y + 0.02, 0.93, rail, S_.second); if (t < 0.3) net(Q, a + 0.02, z - 0.02, y + 1.05, y + FH - 0.12, 0.88); if (u < 0.6) laundry(Q, a + 0.2, z - 0.2, y + 1.85, 0.78); continue; }
@@ -182,7 +187,7 @@ function sideWall(b: Bld, L: number, H: number, G: number, paint: boolean, P: (x
       const w = 0.42 + (u < 0.4 ? 0.22 : 0), h = 1.2, c = cellW(S, 0.22), yy = y + 1; far.win.quad(P(x - w, yy, 0.03), P(x + w, yy, 0.03), P(x + w, yy + h, 0.03), P(x - w, yy + h, 0.03), c); near.wall.box(o, r, f, x - w - 0.16, x + w + 0.16, yy + h + 0.04, yy + h + 0.12, 0, 0.42, WHITE); near.wall.box(o, r, f, x - w - 0.07, x + w + 0.07, yy - 0.08, yy, 0, 0.1, tr); if (u < 0.6) drip(P, skin, x - w + u * 0.5, yy - 0.08, 0.1 + u * 0.4, 0.6 + t, wc);
       const s = S(); if (k && s < 0.2) ac(Q, x - 0.4, y + 0.22); else if (k && s < 0.36) cooler(Q, x - 0.42, yy - 0.04); else if (s < 0.6) for (let g = -1; g < 2; g += 1) { strand(P, near, x + g * w * 0.7, yy, x + g * w * 0.7, yy + h, 0.07, 0.022, DARK); strand(P, near, x - w, yy + h * (0.5 + g * 0.3), x + w, yy + h * (0.5 + g * 0.3), 0.07, 0.022, DARK); }
     } }
-  // the bathrooms above each other share one soil pipe, with a collar at every floor
+  yield; // the bathrooms above each other share one soil pipe, with a collar at every floor
   { const x = Math.min(L - 0.12, (vent + 0.5) * bw + 0.62), c = hex('#8b8a80'), top = (b.floors > 1 ? G + (b.floors - 2) * FH : 0) + 0.9; if (!big && vent !== balcony && !(paint && b.floors < 2)) { near.flat.tube(P(x, 0, 0.08), P(x, top, 0.08), 0.052, c, 5); for (let k = 0; k < b.floors; k++) { const y = (k ? G + (k - 1) * FH : 0) + 0.2; near.flat.box(o, r, f, x - 0.075, x + 0.075, y, y + 0.12, 0, 0.15, c, 1, 31); } } }
   // drain pipes with branches, and cables somebody stapled up
   for (let q = 0; q < (L > 8 ? 2 : 1); q++) { const x = q ? L - 0.25 : 0.22, c = q ? hex('#6f6a5d') : hex('#a19e92'); near.flat.tube(P(x, 0, 0.09), P(x, H + 0.3, 0.09), 0.055, c, 5); for (let k = 1; k < b.floors; k++) near.flat.box(o, r, f, x - 0.08, x + 0.08, G + (k - 1) * FH + 0.4, G + (k - 1) * FH + 0.48, 0, 0.16, c); drip(P, skin, Math.max(0.02, x - 0.2), H, 0.4, 1.5 + S() * 3, wc, 0.55); }

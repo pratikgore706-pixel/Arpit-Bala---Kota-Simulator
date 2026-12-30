@@ -32,10 +32,10 @@ export function paintMask(g: CanvasRenderingContext2D, CW: number, CH: number, a
 /** Quads with name boards on them. `look` tells the colours of the board at a spot of the sheet. */
 export abstract class SignBuf extends Buf {
   abstract look(u: number, v: number): { bg: number[]; ink: number[]; st: number; lit: number };
-  geo() {
+  geo(own = true) {
     const n = this.verts, a = new Float32Array(n * 4), e = new Float32Array(n * 2);
     for (let i = 0; i + 3 < n; i += 4) { let u = 0, v = 0; for (let q = 0; q < 4; q++) { u += this.u[(i + q) * 2] / 4; v += this.u[(i + q) * 2 + 1] / 4; } const l = this.look(u, v), k = this.c[i * 3]; for (let q = 0; q < 4; q++) { const j = i + q; a.set([l.ink[0], l.ink[1], l.ink[2], l.st], j * 4); e[j * 2] = l.lit; e[j * 2 + 1] = k; if (l.st !== LETTERS) { this.c[j * 3] = l.bg[0]; this.c[j * 3 + 1] = l.bg[1]; this.c[j * 3 + 2] = l.bg[2]; } } }
-    const g = super.geo(); g.setAttribute('ink', new THREE.BufferAttribute(a, 4)); g.setAttribute('glow', new THREE.BufferAttribute(e, 2)); return g;
+    const g = super.geo(own); g.setAttribute('ink', new THREE.BufferAttribute(a, 4)); g.setAttribute('glow', new THREE.BufferAttribute(e, 2)); return g;
   }
 }
 const MAIN = /* glsl */ `

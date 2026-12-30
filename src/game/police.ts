@@ -127,7 +127,7 @@ export class Chaser {
   /** Lies on the road after a crash or a kick, then gets up. */
   private lie(dt: number) {
     const g = this.game, r = this.ch.rag!; r.step(dt); const c = r.centre(); this.p.set(c.x, 0.05, c.z); this.ch.update(dt); if (this.at < 3.4) return;
-    g.e.city.collide(this.p, 0.3); const from = this.ch.obj.position.clone(); this.ch.stopRagdoll(); this.stand(); this.place(0); this.ch.bones['root'].position.add(from.sub(this.p).applyAxisAngle(V(0, 1, 0), -this.yaw)); this.v = 0; this.wind = 4; this.stun = 0.6; this.act = 'hurtF'; this.set(g.away.includes(this) ? 'leave' : 'foot');
+    g.e.city.collide(this.p, 0.3); const from = this.ch.obj.position.clone(); this.ch.stopRagdoll(); this.stand(); this.place(0); this.ch.bones['root'].position.add(from.sub(this.p).applyAxisAngle(V(0, 1, 0), -this.yaw)); this.ch.settle(); this.v = 0; this.wind = 4; this.stun = 0.6; this.act = 'hurtF'; this.set(g.away.includes(this) ? 'leave' : 'foot');
   }
 
   // ---------- the arrest
@@ -208,6 +208,6 @@ const LB = new THREE.BoxGeometry(0.13, 0.07, 0.09), RED = new THREE.MeshBasicMat
 /** Red and blue lights on a small post behind the seat. */
 function beacon() { const r = new THREE.Mesh(LB, RED), b = new THREE.Mesh(LB, BLUE), post = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.36, 6), DARK); r.position.set(0.07, 1.3, -0.98); b.position.set(-0.07, 1.3, -0.98); post.position.set(0, -0.2, 0); const box = new THREE.Group(); box.position.set(0, 1.28, -0.98); box.add(post); return [r, b, box]; }
 /** Fixes something to a bone. It is given in the coordinates of a person standing at rest. */
-function wear(ch: Character, bone: string, o: THREE.Object3D) { ch.meshes.updateMatrixWorld(true); const b = ch.bones[bone]; o.applyMatrix4(new THREE.Matrix4().copy(b.matrixWorld).invert()); o.traverse((q) => { q.castShadow = true; }); b.add(o); }
+function wear(ch: Character, bone: string, o: THREE.Object3D) { const b = ch.bones[bone]; b.updateWorldMatrix(true, false); o.applyMatrix4(new THREE.Matrix4().copy(b.matrixWorld).invert()); o.traverse((q) => { q.castShadow = true; }); b.add(o); }
 function cap(ch: Character) { const g = new THREE.Group(), top = new THREE.Mesh(new THREE.CylinderGeometry(0.142, 0.116, 0.07, 24), KHAKI), band = new THREE.Mesh(new THREE.CylinderGeometry(0.116, 0.113, 0.045, 24), DARK), peak = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.012, 20, 1, false, -Math.PI / 2, Math.PI), DARK), pin = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 6), GOLD); top.position.y = 0.055; top.rotation.x = -0.08; band.position.y = 0; peak.position.set(0, -0.012, 0.055); peak.scale.set(0.95, 1, 1.05); peak.rotation.x = 0.28; pin.position.set(0, 0.03, 0.125); g.add(top, band, peak, pin); const H = ch.rest['head']; g.position.set(H.x, H.y + 0.118, H.z + 0.012); wear(ch, 'head', g); }
 function lathi(ch: Character) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.017, 0.95, 8), CANE), a = ch.rest['finger2-1_R'], b = ch.rest['finger4-1_R']; m.quaternion.setFromUnitVectors(V(0, 1, 0), a.clone().sub(b).normalize()); m.position.copy(a).add(b).multiplyScalar(0.5); wear(ch, 'wrist_R', m); return m; }

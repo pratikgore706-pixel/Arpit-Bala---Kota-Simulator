@@ -6,7 +6,7 @@ import { behind } from './behind';
  * the wet road shows a small, wavy picture of what stands on it. Only what touches the picture or the cone is drawn into it, and rougher shapes are good enough there.
  * Things of which there are many (scooters, trees, poles) are sorted by that, so that a light can stop after the first few.
  */
-export const beam = { sun: null as THREE.Frustum | null, lamp: null as THREE.Frustum | null, on: false, x: 0, y: 0, z: 0, /** the road's picture is being made */ mirror: false, ex: 0, ez: 0, /** beyond this many metres the haze has swallowed everything */ reach: 1e4, /** how far away small things still throw a shadow: moonlight is so weak that nobody sees that of a railing or a scooter across the street */ small: 1e4 };
+export const beam = { sun: null as THREE.Frustum | null, lamp: null as THREE.Frustum | null, on: false, x: 0, y: 0, z: 0, /** changes with the place that the sun's shadows are drawn for: who throws one has to be looked up again then, also when nobody moves */ at: 0, /** that place */ sx: 0, sz: 0, /** the road's picture is being made */ mirror: false, ex: 0, ez: 0, /** beyond this many metres the haze has swallowed everything */ reach: 1e4, /** how far away small things still throw a shadow: moonlight is so weak that nobody sees that of a railing or a scooter across the street */ small: 1e4 };
 export const cone = 1.12;
 const T = Math.tan(cone), ball = new THREE.Sphere();
 /** Is any part of this box closer than `r` metres? Asked thousands of times per picture. */
@@ -32,6 +32,19 @@ export function zone(x: number, y: number, z: number, r: number, h = 0) { if (un
 export function sorted(m: THREE.InstancedMesh) {
   const n = [0, 0, 0, 0]; m.userData.n = n; m.frustumCulled = true; m.onBeforeRender = () => { m.count = n[beam.mirror ? 3 : 2]; }; m.intersectsFrustum = (f) => (m.count = n[f === beam.lamp ? 0 : f === beam.sun ? 1 : beam.mirror ? 3 : 2]) > 0; return n;
 }
+const selves = new Map<string, THREE.Material>(), first = new WeakMap<THREE.Material, THREE.Material>(), pairs: [THREE.Material, THREE.Material][] = []; let turn = 0;
+/** All that `m` has, but for its name. As an object it is of the same make, because the browser is slow with things that look alike and are built differently. */
+const take = (s: THREE.Material, m: THREE.Material, uuid = s.uuid) => Object.assign(s, m, { uuid });
+/**
+ * three.js keeps one shader at hand for each material, and has to look for another one whenever a crowd, a person or a shared buffer follows a single thing made of it. That happened some thirty times per picture.
+ * So every kind but the plain one gets a second self of the material: the same in everything, only with a name of its own. `agree` carries over what is changed later.
+ */
+export function own<M extends THREE.Mesh>(o: M) {
+  if (Array.isArray(o.material)) return o; const had = o.material as THREE.Material, m = first.get(had) ?? had, g = o.geometry, q = o as unknown as THREE.InstancedMesh & THREE.SkinnedMesh, k = (q.isInstancedMesh ? (q.instanceColor ? 2 : 1) : 0) + (q.isSkinnedMesh ? 4 : 0) + (g.morphAttributes.position ? 8 : 0) + (g.attributes.color?.itemSize === 4 ? 16 : 0); if (!k) { o.material = m; return o; }
+  const id = `${m.uuid} ${k}`; let s = selves.get(id); if (!s) { s = new (m.constructor as new () => THREE.Material)(); take(s, m, id); selves.set(id, s); first.set(s, m); pairs.push([s, m]); } o.material = s; return o;
+}
+/** Before every picture: whoever has changed tells its other selves. A few numbers change all the time, the rest is looked at in turn, or at once if a new shader is needed. */
+export function agree(all = false) { turn = (turn + 1) % (pairs.length || 1); for (let i = 0; i < pairs.length; i++) { const [s, m] = pairs[i] as [THREE.MeshStandardMaterial, THREE.MeshStandardMaterial]; if (all || i === turn || s.version !== m.version) take(s, m); else if (m.emissiveIntensity !== undefined) s.emissiveIntensity = m.emissiveIntensity; } }
 const shades = new Map<string, THREE.Material>();
 /** three.js has one material for all shadows and has to look for its shader again whenever a crowd or a person follows a single thing. With one for each kind it never has to. */
 export function shade(o: THREE.Mesh, g = o.geometry) {

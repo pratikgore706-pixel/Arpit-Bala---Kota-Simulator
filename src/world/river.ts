@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { Buf, free, handOver, hex, rng } from './geo';
 import { G, lit } from '../gfx/shared';
-import { fixed, still } from '../gfx/beam';
+import { fixed, own, still } from '../gfx/beam';
 import type { Steps } from '../gfx/slices';
+import { stage } from '../gfx/arena';
+import { absorb } from '../gfx/settle';
 import { waterMat } from '../gfx/water';
 import type { City, Plant } from './city';
 import * as K from './kit';
@@ -54,7 +56,13 @@ export class Site {
 
 let glowM: THREE.Material | null = null;
 /** Lamps and lines of light: pale glass by day, bright at night. */
-export function glowMat() { return (glowM ??= new THREE.ShaderMaterial({ vertexColors: true, uniforms: { night: G.night, fogCol: G.fogColor, fogDen: G.fogDensity }, vertexShader: `varying vec3 c; varying float d; void main(){ c=color; vec4 q=vec4(position,1.); 
+export function glowMat() { return (glowM ??= new THREE.ShaderMaterial({ vertexColors: true, uniforms: { night: G.night, fogCol: G.fogColor, fogDen: G.fogDensity }, vertexShader: `varying vec3 c; varying float d; void main(){
+#ifdef USE_COLOR_ALPHA
+ c=color.rgb*color.rgb*(color.a>.5?4.:1.);  // packed, see arena.ts
+#else
+ c=color;
+#endif
+ vec4 q=vec4(position,1.); 
 #ifdef USE_INSTANCING
  q=instanceMatrix*q;
 #endif
@@ -75,7 +83,7 @@ export class River {
   }
   /** Builds all of it. */
   *raise(): Steps {
-    const { c, d } = this; c.root.add(this.g); const plane = (x0: number, x1: number, y: number, flow: [number, number]) => { const z0 = -2000, z1 = -1620, g = new THREE.PlaneGeometry(x1 - x0, z1 - z0); g.rotateX(-Math.PI / 2); const o = new THREE.Mesh(g, waterMat('#1b3a2e', flow, 0.6)); o.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); this.g.add(o); };
+    const { c, d } = this; c.root.add(this.g); const plane = (x0: number, x1: number, y: number, flow: [number, number]) => { const z0 = -2000, z1 = -1620, g = new THREE.PlaneGeometry(x1 - x0, z1 - z0); g.rotateX(-Math.PI / 2); const o = new THREE.Mesh(g, waterMat('#1b3a2e', flow, 0.6)); o.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); this.g.add(fixed(o)); };
     plane(d.barrage + 8.1, 1440, d.level, [0.55, 0.04]); plane(-2016, d.barrage + 8.1, d.upper, [0.12, 0]);
     for (const s of this.sec) { const o = new THREE.Group(); yield* this.stretch(s, false, true, o); this.far.push(o); this.near.push(null); this.g.add(o); yield; } this.posts(); yield; this.g.add(barrage(c, d.barrage, d.upper, d.level)); yield; this.g.add(bridge(c, d.bridge, d.level)); yield; this.fleet();
   }
@@ -91,17 +99,20 @@ export class River {
   ring() { this.sway = 0.13; }
   /** Level of the water next to a point, close enough to need its mirror picture. */
   pool(x: number, z: number) { return z > -2000 && z < -1615 && x < 420 && x > -1500 ? (x > this.d.barrage ? this.d.level : this.d.upper) : null; }
+  /** The boats under way and the bells. */
+  *moves() { for (const b of this.boats) yield b.o; yield* this.bells; }
   /** What stands still here, with the distance from which it is worth drawing. The great statue shows over the roofs of the town. */
   parts(): [THREE.Object3D, number][] { const moving = new Set<THREE.Object3D>(this.boats.map((b) => b.o)); return this.g.children.filter((o) => !moving.has(o) && (o as THREE.Mesh).geometry?.type !== 'PlaneGeometry').map((o) => { const k = this.sec[this.far.indexOf(o as THREE.Group)]?.kind; return [o, k === 'mata' ? 2600 : k === 'gate' ? 720 : k ? 520 : 800]; }); }
   /** Swaps the plain version of a stretch for the detailed one when somebody comes close. One stretch at a time, put together over several frames. */
   update(x: number, z: number, range: number, ms = 4) {
     const t = G.time.value; if (this.sway > 0.0008) { this.sway *= 0.9965; for (const b of this.bells) b.rotation.x = Math.sin(t * 1.55) * this.sway; } for (const b of this.boats) { const a = b.ph + (t * b.v) / 1000, k = a - Math.floor(a), go = k < 0.5 ? k * 2 : 2 - k * 2, X = -930 + go * 1180, e = Math.min(1, Math.min(k % 0.5, 0.5 - (k % 0.5)) * 30); b.o.position.set(X, this.d.level + Math.sin(t * 1.1 + b.ph * 9) * 0.05, b.s + Math.sin(X * 0.012) * 14); b.o.rotation.set(Math.sin(t * 0.9 + b.ph) * 0.015, (k < 0.5 ? Math.PI / 2 : -Math.PI / 2) * (0.2 + 0.8 * e), Math.sin(t * 1.3) * 0.02); }
     this.g.visible = x < 2600 && !this.later; if (x > 2600) return;
-    if (this.job) { const t0 = performance.now(), q = this.job; while (performance.now() - t0 < ms) if (q.it.next().done) { this.near[q.i] = q.g; this.g.add(still(handOver(q.g))); this.far[q.i].visible = false; this.job = null; this.wait = 2; break; } }
+    if (this.job) { const t0 = performance.now(), q = this.job; while (performance.now() - t0 < ms) if (q.it.next().done) { this.near[q.i] = q.g; this.g.add(still(handOver(q.g))); q.g.visible = true; this.far[q.i].visible = false; stage.fresh = false; this.job = null; this.wait = 2; break; } }
     if (this.wait-- > 0) return; this.light(x, z, range * 2.1); let best = -1, bd = 1e9; const R = Math.max(110, range * 0.86);
-    this.sec.forEach((s, i) => { const d = Math.hypot(Math.max(s.a - x, 0, x - s.b), Math.max(0, Math.abs(z - (s.q + s.side * 26)) - 30)), n = this.near[i]; if (this.job?.i === i) { if (d > R + 60) { free(this.job.g); this.job = null; } } else if (n && d > R + 60) { free(n); this.g.remove(n); this.near[i] = null; this.far[i].visible = true; } else if (!n && d < R && d < bd) { bd = d; best = i; } });
-    if (best >= 0 && !this.job) { const g = new THREE.Group(); this.job = { i: best, g, it: this.stretch(this.sec[best], true, false, g) }; } else this.wait = 12;
+    this.sec.forEach((s, i) => { const d = Math.hypot(Math.max(s.a - x, 0, x - s.b), Math.max(0, Math.abs(z - (s.q + s.side * 26)) - 30)), n = this.near[i]; if (this.job?.i === i) { if (d > R + 60) { this.job.it.return(); free(this.job.g); this.job = null; } } else if (n && d > R + 60) { free(n); this.g.remove(n); this.near[i] = null; this.far[i].visible = true; stage.fresh = false; } else if (!n && d < R && d < bd) { bd = d; best = i; } });
+    if (best >= 0 && !this.job) { const g = new THREE.Group(); g.visible = false; this.job = { i: best, g, it: this.close(this.sec[best], g) }; } else this.wait = 12;
   }
+  private *close(s: Stretch, g: THREE.Group): Generator<void, void> { yield* this.stretch(s, true, false, g); yield* absorb(g, { moves: new Set(this.bells), known: true }); }
   private *stretch(s: Stretch, fine: boolean, reg: boolean, g: THREE.Group): Generator<void, void> {
     const t = new Site(this.c, s, fine, reg); bank(t, s === this.sec[0] || s === this.sec[this.sec.length / 2 + this.sec.length / 2 - 1]); yield; const more = GHATS[s.kind](t); if (more) yield* more; yield; const mats = stoneMats(this.c), P = t.p as unknown as Record<string, Buf>;
     for (const n in P) if (P[n].verts) { const o = new THREE.Mesh(P[n].geo(), mats[n]); o.castShadow = fine && !DARK.has(n); o.receiveShadow = true; o.matrixAutoUpdate = false; g.add(o); yield; }
@@ -120,7 +131,7 @@ export class River {
     const at: THREE.Matrix4[] = []; for (const s of this.sec) for (let i = 0; i < 7; i++) { const u = 6.3 + i * 12.57, z = 1.1, x = s.side > 0 ? s.a + u : s.b - u, Z = s.q + s.side * z; at.push(K.M4(x, 0.06, Z)); this.c.addCircle(x, Z, 0.2); if (i % 2 === 0) this.c.addLamp(x, 3.1, Z, [1, 0.74, 0.42], 2.1, 14); }
     // the same lamp for a distance, from a tenth of the triangles
     const b2 = new Buf(), l2 = new Buf(); K.lathe(b2, 0, 0, 0, [[0.19, 0], [0.14, 0.42], [0.06, 0.7], [0.045, 3.0], [0.055, 3.6], [0.004, 3.95]], I, 4); for (const s of [-1, 1]) { b2.tube([0, 3.0, 0], [s * 0.27, 3.3, 0], 0.024, I, 3); b2.tube([s * 0.27, 3.3, 0], [s * 0.52, 3.16, 0], 0.024, I, 3); K.lathe(b2, s * 0.54, 3.17, 0, [[0.02, 0.02], [0.17, -0.09]], I, 5); K.lathe(l2, s * 0.54, 2.8, 0, [[0.05, 0], [0.145, 0.28]], [1, 0.8, 0.5], 5); }
-    const im = (g: Buf, m: THREE.Material, cast: boolean) => { const o = new THREE.InstancedMesh(g.geo(), m, at.length); o.count = 0; o.frustumCulled = false; o.castShadow = cast; o.layers.set(1); this.g.add(o); return o; }, iron = lit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.6 }), {}), gl = glowMat(); this.lamps = { at, full: [im(b, iron, true), im(l, gl, false)], plain: [im(b2, iron, false), im(l2, gl, false)] };
+    const im = (g: Buf, m: THREE.Material, cast: boolean) => { const o = new THREE.InstancedMesh(g.geo(), m, at.length); o.count = 0; o.frustumCulled = false; o.castShadow = cast; o.layers.set(1); this.g.add(own(o)); return o; }, iron = lit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.6 }), {}), gl = glowMat(); this.lamps = { at, full: [im(b, iron, true), im(l, gl, false)], plain: [im(b2, iron, false), im(l2, gl, false)] };
   }
   private fleet() { for (const [z, v, ph, k] of [[-1775, 2.6, 0.05, 0], [-1838, 3.4, 0.55, 1], [-1806, 1.7, 0.3, 2]] as const) { const o = boat(this.c, k); this.g.add(o); this.boats.push({ o, s: z, v, ph }); } for (const [x, z, ry, k] of [[214, -1737.5, 1.6, 0], [226, -1738, 1.5, 1], [240, -1737, 1.62, 2], [186, -1735.6, 0.1, 2], [-470, -1725, 0.05, 2], [-690, -1732, 3.1, 1]] as const) { const o = boat(this.c, k); o.position.set(x, this.d.level, z); o.rotation.y = ry; this.g.add(o); } }
 }

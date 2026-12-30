@@ -35,7 +35,11 @@ export class LightGrid {
   }
   /** Has its shader made before the first lamp is lit. */
   ask(r: THREE.WebGLRenderer) { const old = r.getRenderTarget(); r.setRenderTarget(this.rt); r.compile(this.scene, this.cam); r.setRenderTarget(old); }
-  render(r: THREE.WebGLRenderer, lamps: Lamp[], x: number, z: number, night: number, t: number) {
+  private had = [1e9, 0, 0, 0];
+  /** With `rest` it may stay as it is for a picture or two: street lamps stand still. Not when somebody has jumped, while the lamps are being switched on, or if one of the `moving` ones has moved or changed. */
+  render(r: THREE.WebGLRenderer, lamps: Lamp[], x: number, z: number, night: number, t: number, rest: boolean, moving: Lamp[], near: number) {
+    let s = near * 50; for (const l of moving) if (l.power > 0.001 && (l.always || night > 0.01) && Math.hypot(l.x - x, l.z - z) < this.size * 0.71 + l.radius) s += l.x + l.z * 3 + l.power * 5 + (l.dir ? l.dir[0] * 5 + l.dir[1] * 9 : 0);
+    const h = this.had; if (rest && Math.hypot(x - h[0], z - h[1]) < 2 && Math.abs(night - h[2]) < 0.02 && Math.abs(s - h[3]) < 0.02) return; h[0] = x; h[1] = z; h[2] = night; h[3] = s;
     const px = this.size / this.rt.width; x = Math.round(x / px) * px; z = Math.round(z / px) * px;
     G.gridRect.value.set(x, z, this.size, 0);
     let n = 0; const H = this.size / 2;

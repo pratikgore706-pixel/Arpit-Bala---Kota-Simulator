@@ -4,6 +4,7 @@ const VS = `varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,
 const mk = (fs: string, u: Record<string, any>, defines: Record<string, any> = {}) =>
   new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms: Object.fromEntries(Object.entries(u).map(([k, v]) => [k, { value: v }])), depthTest: false, depthWrite: false, defines });
 
+/** gl.DEPTH_ATTACHMENT */ const DEPTH = [0x8d00];
 /** One bad pixel (not a number) would be spread into a glowing patch by the bloom, so it is dropped first. */
 const OK = ` vec3 ok(vec3 c){ float s=c.r+c.g+c.b; return (isnan(s)||isinf(s)||!(s<1e5))?vec3(0.):c; }`;
 /** HDR scene target, ambient occlusion, bloom and the film look. */
@@ -42,12 +43,14 @@ export class Post {
   resize(w: number, h: number, samples: number, ao: boolean, lite = false) {
     for (const t of [this.scene, this.ao, this.ao2, ...this.mips]) t?.dispose();
     const o = { type: THREE.HalfFloatType, depthBuffer: false } as const;
-    const dt = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
-    this.scene = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples, depthTexture: dt });
+    // only the soft shadows in corners read the depth again. Without them it never has to leave the graphics chip, see `drawn`
+    this.scene = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples, depthTexture: ao ? new THREE.DepthTexture(w, h, THREE.UnsignedIntType) : null });
     this.mips = []; let a = lite ? w >> 1 : w, b = lite ? h >> 1 : h; for (let i = 0; i < (lite ? 4 : 6); i++) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); this.mips.push(new THREE.WebGLRenderTarget(a, b, o)); }
     this.ao = new THREE.WebGLRenderTarget(w >> 1, h >> 1, o); this.ao2 = new THREE.WebGLRenderTarget(w >> 1, h >> 1, o);
     this.comp.uniforms.aoOn.value = ao ? 1 : 0; this.comp.uniforms.res.value.set(w, h);
   }
+  /** The scene is drawn. The chips of phones work on small tiles, and need not carry the depth of every pixel over to the memory if nobody asks for it. */
+  drawn() { if (this.scene.depthTexture || this.scene.samples) return; const gl = this.r.getContext() as WebGL2RenderingContext; gl.invalidateFramebuffer(gl.FRAMEBUFFER, DEPTH); }
   /** Has its shaders made before the first picture needs them. */
   ask() { for (const m of [this.down, this.up, this.aoM, this.aoB, this.comp]) { m.blending = THREE.NoBlending; this.quad.material = m; this.r.compile(this.qs, this.cam); } }
   private pass(m: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget | null, add = false) {

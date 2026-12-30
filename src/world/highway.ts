@@ -3,6 +3,8 @@ import { Buf, free, handOver, hex, rng } from './geo';
 import { G, Painted, lit, sheet } from '../gfx/shared';
 import { fixed, still } from '../gfx/beam';
 import { type Steps } from '../gfx/slices';
+import { stage } from '../gfx/arena';
+import { absorb } from '../gfx/settle';
 import type { City, Road } from './city';
 import { Crops } from './crops';
 import { heavy } from './heavy';
@@ -210,18 +212,20 @@ export class Highway {
       { const zz = s * 2.6, ry = s < 0 ? 0 : Math.PI; for (const k of [-3.4, 3.4]) { p.prop.cyl(k, 0, 7.4, zz, 0.12, 0.1, 10, STEEL, false); } t.box('prop', -4.1, 4.1, 3.6, 7.3, zz - 0.06, zz + 0.06, hex('#6b7075')); t.board([['कोटा सीमा समाप्त', DEV, '#ffe26b'], ['KOTA SEEMA SAMAPT', EN, '#ffffff'], ['पहले Selection, फिर exit.', BAL, '#ffffff']], 8, 3.5, '#0a5a35', 0, 5.45, zz - s * 0.08, ry, 0.7); t.lamp(0, 4, zz - s * 3, [1, 0.8, 0.5], 2.4, 14); for (const x of [-w, -f[3], f[3], w]) t.glow(x, 1.0, 0, 0.09, [1, 0.35, 0.1]); }
       const g = new THREE.Group(); yield* group(this.c, t, g); this.g.add(g); }
   }
-  /** What stands still here, with the distance from which it is worth drawing. */
-  parts(): [THREE.Object3D, number][] { const moving = new Set<THREE.Object3D>([this.crops.g, ...this.heavies, ...this.arms.map((a) => a.o)]); return this.g.children.filter((o) => !moving.has(o)).map((o) => [o, 620]); }
+  /** The barriers at the toll plaza. */
+  *moves() { for (const a of this.arms) yield a.o; }
+  /** What stands still here, with the distance from which it is worth drawing. The fields see to that themselves. */
+  parts(): [THREE.Object3D, number][] { return this.g.children.filter((o) => o !== this.crops.g).map((o) => [o, this.heavies.includes(o) ? 330 : 620]); }
   private job: { y: Highway['yards'][number]; g: THREE.Group; it: Steps } | null = null;
-  private *near(y: Highway['yards'][number], g: THREE.Group): Steps { const t = new Yard(this.c, y.f, true, false); yield* y.make(t); yield; yield* group(this.c, t, g); }
+  private *near(y: Highway['yards'][number], g: THREE.Group): Steps { const t = new Yard(this.c, y.f, true, false); yield* y.make(t); yield; yield* group(this.c, t, g); yield* absorb(g, { known: true }); }
   /** `ms` is the time it may spend on putting together the next place by the road. */
   update(x: number, z: number, range: number, ms = 4) {
     this.g.visible = x < 2600 && !this.later; const now = G.time.value, dt = Math.min(0.1, Math.max(0, now - this.last)); this.last = now; if (x > 2600) return;
     if (Math.hypot(x - this.arms[0].x, z - this.arms[0].z) < 200) for (const a of this.arms) { let go = Math.hypot(x - a.x, z - a.z) < 11 && Math.abs(x - a.x) < 3; if (!go) for (const c of this.c.traffic) if (Math.abs(c.pos.x - a.x) < 2 && Math.abs(c.pos.z - a.z) < 13) { go = true; break; } a.a += Math.max(-1.6 * dt, Math.min(2.6 * dt, (go ? 1.42 : 0) - a.a)); a.o.rotation.z = a.a; }
-    this.crops.update(x, z, this.c.lite ? 0 : range > 240 ? 30 : range > 180 ? 24 : 18, range * 2.4); for (const o of this.heavies) o.visible = Math.hypot(o.position.x - x, o.position.z - z) < Math.max(160, range * 1.2);
-    if (this.job) { const q = this.job, t0 = performance.now(); while (performance.now() - t0 < ms) if (q.it.next().done) { q.y.near = q.g; this.g.add(still(handOver(q.g))); q.y.far.visible = false; this.job = null; break; } return; }
+    this.crops.update(x, z, this.c.lite ? 0 : range > 240 ? 30 : range > 180 ? 24 : 18, range * 2.4);
+    if (this.job) { const q = this.job, t0 = performance.now(); while (performance.now() - t0 < ms) if (q.it.next().done) { q.y.near = q.g; this.g.add(still(handOver(q.g))); q.g.visible = true; q.y.far.visible = false; stage.fresh = false; this.job = null; break; } return; }
     if (this.wait-- > 0) return; this.wait = 14; const R = Math.max(80, range * 0.6);
-    for (const y of this.yards) { const d = Math.hypot(y.f[0] - x, y.f[1] - z) - y.r; if (y.near && d > R + 40) { free(y.near); this.g.remove(y.near); y.near = null; y.far.visible = true; } else if (!y.near && d < R) { const g = new THREE.Group(); this.job = { y, g, it: this.near(y, g) }; return; } }
+    for (const y of this.yards) { const d = Math.hypot(y.f[0] - x, y.f[1] - z) - y.r; if (y.near && d > R + 40) { free(y.near); this.g.remove(y.near); y.near = null; y.far.visible = true; stage.fresh = false; } else if (!y.near && d < R) { const g = new THREE.Group(); g.visible = false; this.job = { y, g, it: this.near(y, g) }; return; } }
   }
 }
 export type { Road };

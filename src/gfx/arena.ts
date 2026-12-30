@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { beam, shade } from './beam';
+import { beam, own, shade } from './beam';
 import { behind } from './behind';
 import type { Steps } from './slices';
 
@@ -19,7 +19,7 @@ export class Cell {
   free() { stage.remove(this); for (const p of this.parts) p.page.give(p); this.parts.length = 0; }
 }
 type Part = { page: Page; /** first byte and number of its entries in the index */ s: number; n: number; cast: boolean; mirror: boolean; /** where its corners and entries lie, for the piece that owns them */ v: number; V: number; i: number; I: number };
-export type Item = { cell: Cell; geo: THREE.BufferGeometry; m?: THREE.Matrix4; cast?: boolean; mirror?: boolean };
+export type Item = { cell: Cell; geo: THREE.BufferGeometry; m?: THREE.Matrix4; cast?: boolean; mirror?: boolean; /** the sheet of `skin.ts`, when the corners do not say it themselves */ sheet?: number };
 
 /** Which places of a buffer are taken. */
 class Space {
@@ -46,7 +46,7 @@ class Page {
   mesh: THREE.Mesh; V: Space; I: Space; n = [0, 0, 0, 0]; s: Int32Array[]; c: Int32Array[]; private b: WebGLBuffer[] = []; private room = 16; private pass = 0; users = 0; private w: 2 | 4;
   constructor(public a: Arena, v: number, i: number) {
     this.V = new Space(v); this.I = new Space(i); this.w = v > MAX ? 4 : 2; this.s = NONE.map(() => new Int32Array(16)); this.c = NONE.map(() => new Int32Array(16)); const g = new THREE.BufferGeometry(); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6); g.boundingBox = new THREE.Box3(new THREE.Vector3(-1e6, -1e6, -1e6), new THREE.Vector3(1e6, 1e6, 1e6));
-    const m = (this.mesh = new THREE.Mesh(g, a.look)); m.name = a.name; m.matrixAutoUpdate = false; m.receiveShadow = a.receive; m.castShadow = a.cast; m.renderOrder = a.order; m.layers.enable(1); m.userData.page = this; if (a.cast) shade(m); this.make(v, i);
+    const m = (this.mesh = new THREE.Mesh(g, a.look)); m.name = a.name; m.matrixAutoUpdate = false; m.receiveShadow = a.receive; m.castShadow = a.cast; m.renderOrder = a.order; m.layers.enable(1); m.userData.page = this; if (a.cast) shade(m); this.make(v, i); own(m);
     m.intersectsFrustum = (f) => { const p = (this.pass = f === beam.lamp ? 1 : f === beam.sun ? 2 : beam.mirror ? 3 : 0); stage.see(p, f as THREE.Frustum); return this.n[p] > 0; };
     m.onBeforeRender = () => this.first((this.pass = beam.mirror ? 3 : 0)); m.onAfterRender = () => this.rest(); m.onBeforeShadow = () => this.first(this.pass); m.onAfterShadow = () => this.rest(); stage.group.add(m); stage.pages.push(this);
   }
@@ -103,42 +103,47 @@ export class Arena {
     for (let a = 0; a < l.length; ) {
       let b = a, v = 0, i = 0; for (; b < l.length; b++) { const g = l[b].geo, n = g.attributes.position.count; if (b > a && v + n > this.max) break; v += n; i += g.index ? g.index.count : n; } const some = l.slice(a, b).filter((q) => q.geo.attributes.position.count); a = b; if (!some.length) continue;
       const pos = new Float32Array(v * 3), rest = new ArrayBuffer(v * this.stride), idx = new Uint32Array(i), page = this.page(v, i), at = page.V.take(v), it = page.I.take(i); let V = 0, I = 0, since = 0, there = false; const parts: Part[] = []; page.used(some.length);
-      try { for (const q of some) { if (since > 3000) { since = 0; yield; } const n = q.geo.attributes.position.count; write(this, q, pos, rest, V); const m = q.geo.index, k = m ? m.count : n, A = m?.array, back = !!q.m && q.m.determinant() < 0; if (A) for (let j = 0; j < k; j++) idx[I + j] = A[j] + V; else for (let j = 0; j < k; j++) idx[I + j] = j + V; if (back) for (let j = 0; j < k; j += 3) { const t = idx[I + j]; idx[I + j] = idx[I + j + 1]; idx[I + j + 1] = t; } parts.push({ page, s: it + I, n: k, cast: q.cast ?? this.cast, mirror: q.mirror ?? true, v: at + V, V: n, i: it + I, I: k }); V += n; I += k; since += n; }
+      try { for (const q of some) { const n = q.geo.attributes.position.count; for (let f = 0; f < n; ) { if (since > 2500) { since = 0; yield; } const t = Math.min(n, f + 2500); write(this, q, pos, rest, V, f, t); since += t - f; f = t; } const m = q.geo.index, k = m ? m.count : n, A = m?.array, back = !!q.m && q.m.determinant() < 0; if (A) for (let j = 0; j < k; j++) idx[I + j] = A[j] + V; else for (let j = 0; j < k; j++) idx[I + j] = j + V; if (back) for (let j = 0; j < k; j += 3) { const t = idx[I + j]; idx[I + j] = idx[I + j + 1]; idx[I + j + 1] = t; } parts.push({ page, s: it + I, n: k, cast: q.cast ?? this.cast, mirror: q.mirror ?? true, v: at + V, V: n, i: it + I, I: k }); V += n; I += k; }
       yield; const w = page.put(pos, rest, idx, at, it); there = true; parts.forEach((p, k) => { p.s *= w; some[k].cell.parts.push(p); stage.add(some[k].cell); }); } finally { /* given up half way */ if (!there) page.waste(at, v, it, i, some.length); }
     }
   }
 }
-/** Writes one shape into the arrays for the card, from corner number `V` on, where it stands in the world. */
-function write(a: Arena, q: Item, pos: Float32Array, rest: ArrayBuffer, V: number) {
-  const { geo: g, m, cell } = q, A = g.attributes, P = A.position, n = P.count, flat = (t?: THREE.BufferAttribute | THREE.InterleavedBufferAttribute) => t && !(t as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute && !t.normalized ? (t.array as Float32Array) : null, p = flat(P), e = m?.elements;
-  for (let i = 0, j = V * 3; i < n; i++, j += 3) { let x = p ? p[i * 3] : P.getX(i), y = p ? p[i * 3 + 1] : P.getY(i), z = p ? p[i * 3 + 2] : P.getZ(i); if (e) { const X = e[0] * x + e[4] * y + e[8] * z + e[12], Y = e[1] * x + e[5] * y + e[9] * z + e[13]; z = e[2] * x + e[6] * y + e[10] * z + e[14]; x = X; y = Y; } pos[j] = x; pos[j + 1] = y; pos[j + 2] = z; cell.hold(x, y, z); }
+/** Writes the corners `from` to `n` of one shape into the arrays for the card, where the shape begins with number `V`, as it stands in the world. */
+function write(a: Arena, q: Item, pos: Float32Array, rest: ArrayBuffer, V: number, from: number, n: number) {
+  const { geo: g, m, cell, sheet = 0 } = q, A = g.attributes, P = A.position, flat = (t?: THREE.BufferAttribute | THREE.InterleavedBufferAttribute) => t && !(t as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute && !t.normalized ? (t.array as Float32Array) : null, p = flat(P), e = m?.elements;
+  for (let i = from, j = (V + from) * 3; i < n; i++, j += 3) { let x = p ? p[i * 3] : P.getX(i), y = p ? p[i * 3 + 1] : P.getY(i), z = p ? p[i * 3 + 2] : P.getZ(i); if (e) { const X = e[0] * x + e[4] * y + e[8] * z + e[12], Y = e[1] * x + e[5] * y + e[9] * z + e[13]; z = e[2] * x + e[6] * y + e[10] * z + e[14]; x = X; y = Y; } pos[j] = x; pos[j + 1] = y; pos[j + 2] = z; cell.hold(x, y, z); }
   const f = new Float32Array(rest), s = new Int8Array(rest), u = new Uint8Array(rest), S = a.stride, S4 = S / 4, N = A.normal, C = A.color, U = A.uv, L = A.sheet, nf = flat(N), cf = C?.itemSize === 3 ? flat(C) : null, uf = flat(U); if (m) n3.getNormalMatrix(m);
-  if (N) for (let i = 0, j = V * S; i < n; i++, j += S) { let x = nf ? nf[i * 3] : N.getX(i), y = nf ? nf[i * 3 + 1] : N.getY(i), z = nf ? nf[i * 3 + 2] : N.getZ(i); if (m) { v3.set(x, y, z).applyMatrix3(n3).normalize(); x = v3.x; y = v3.y; z = v3.z; } s[j] = Math.round(x * 127); s[j + 1] = Math.round(y * 127); s[j + 2] = Math.round(z * 127); }
-  for (let i = 0, j = V * S + 4; i < n; i++, j += S) if (cf) tone(cf[i * 3], cf[i * 3 + 1], cf[i * 3 + 2], L ? L.array[i] : 0, u, j); else if (C) tone(C.getX(i), C.getY(i), C.getZ(i), 0, u, j); else tone(1, 1, 1, 0, u, j);
-  if (U) for (let i = 0, j = V * S4 + 2; i < n; i++, j += S4) { f[j] = uf ? uf[i * 2] : U.getX(i); f[j + 1] = uf ? uf[i * 2 + 1] : U.getY(i); }
-  for (const o of a.slots) if (o.at >= 16) { const t = A[o.name]; if (!t) continue; for (let i = 0; i < n; i++) for (let k = 0; k < o.size; k++) f[(V + i) * S4 + o.at / 4 + k] = t.getComponent(i, k); }
+  if (N) for (let i = from, j = (V + from) * S; i < n; i++, j += S) { let x = nf ? nf[i * 3] : N.getX(i), y = nf ? nf[i * 3 + 1] : N.getY(i), z = nf ? nf[i * 3 + 2] : N.getZ(i); if (m) { v3.set(x, y, z).applyMatrix3(n3).normalize(); x = v3.x; y = v3.y; z = v3.z; } s[j] = Math.round(x * 127); s[j + 1] = Math.round(y * 127); s[j + 2] = Math.round(z * 127); }
+  for (let i = from, j = (V + from) * S + 4; i < n; i++, j += S) if (cf) tone(cf[i * 3], cf[i * 3 + 1], cf[i * 3 + 2], L ? L.array[i] : sheet, u, j); else if (C) tone(C.getX(i), C.getY(i), C.getZ(i), sheet, u, j); else tone(1, 1, 1, sheet, u, j);
+  if (U) for (let i = from, j = (V + from) * S4 + 2; i < n; i++, j += S4) { f[j] = uf ? uf[i * 2] : U.getX(i); f[j + 1] = uf ? uf[i * 2 + 1] : U.getY(i); }
+  for (const o of a.slots) if (o.at >= 16) { const t = A[o.name]; if (!t) continue; for (let i = from; i < n; i++) for (let k = 0; k < o.size; k++) f[(V + i) * S4 + o.at / 4 + k] = t.getComponent(i, k); }
 }
 
 const T = Math.tan(1.12), vp = new THREE.Vector4(), planes = new Float32Array(24);
+const FAR = 1000, many = new Int32Array(FAR + 1), got: Cell[] = []; /** for each cell in reach, in their order: 1 throws shadows, 2 shows in a wet road, and its two corners */ let kind = new Uint8Array(2048), box = new Float32Array(2048 * 6);
 /** What there is, and what of it can be seen. */
 export const stage = {
-  group: new THREE.Group(), gl: null as unknown as WebGL2RenderingContext, many: null as { multiDrawElementsWEBGL(mode: number, c: Int32Array, co: number, type: number, s: Int32Array, so: number, n: number): void } | null, info: null as unknown as THREE.WebGLInfo, pages: [] as Page[], cells: [] as Cell[], /** the ones in reach, near ones first */ act: [] as Cell[], fresh: false, /** true while things are only taken to the card */ raw: false, /** how many pieces were drawn in addition to the calls that three.js knows about */ pieces: 0, /** a picture's number, and the last one each pass was worked out for */ now: 0, done: [-1, -1, -1, -1], sight: 1, ex: 1e9, ez: 1e9,
-  init(r: THREE.WebGLRenderer, scene: THREE.Scene) { this.gl = r.getContext() as WebGL2RenderingContext; this.many = this.gl.getExtension('WEBGL_multi_draw') as typeof this.many; this.info = r.info; this.group.matrixAutoUpdate = false; this.group.name = 'stage'; scene.add(this.group); scene.onBeforeRender = (_r, _s, cam) => { this.now++; behind.look(cam); }; },
-  add(c: Cell) { if (c.at < 0) { c.at = this.cells.length; this.cells.push(c); } this.fresh = false; },
-  remove(c: Cell) { if (c.at < 0) return; const l = this.cells.pop()!; if (l !== c) { this.cells[c.at] = l; l.at = c.at; } c.at = -1; this.fresh = false; },
-  /** Puts what is in reach into order. A few times per second is enough. */
+  group: new THREE.Group(), gl: null as unknown as WebGL2RenderingContext, many: null as { multiDrawElementsWEBGL(mode: number, c: Int32Array, co: number, type: number, s: Int32Array, so: number, n: number): void } | null, info: null as unknown as THREE.WebGLInfo, pages: [] as Page[], cells: [] as Cell[], /** the ones in reach, near ones first */ act: [] as Cell[], /** false if they have to be put into order before the next picture */ fresh: false, /** something was added or taken away since then */ stale: false, /** true while things are only taken to the card */ raw: false, /** how many pieces were drawn in addition to the calls that three.js knows about */ pieces: 0, /** a picture's number, and the last one each pass was worked out for */ now: 0, done: [-1, -1, -1, -1], sight: 1, ex: 1e9, ez: 1e9,
+  init(r: THREE.WebGLRenderer, scene: THREE.Scene) { this.gl = r.getContext() as WebGL2RenderingContext; this.many = this.gl.getExtension('WEBGL_multi_draw') as typeof this.many; this.info = r.info; this.group.matrixAutoUpdate = false; this.group.updateMatrixWorld = () => {}; this.group.name = 'stage'; scene.add(this.group); scene.onBeforeRender = (_r, _s, cam) => { this.now++; behind.look(cam); }; },
+  add(c: Cell) { if (c.at < 0) { c.at = this.cells.length; this.cells.push(c); } /* far away it may come a moment later */ if (c.away(this.ex, this.ez) < 60) this.fresh = false; else this.stale = true; },
+  remove(c: Cell) { if (c.at < 0) return; const l = this.cells.pop()!; if (l !== c) { this.cells[c.at] = l; l.at = c.at; } c.at = -1; this.stale = true; },
+  /** Puts what is in reach into order, by steps of two metres. A few times per second is enough: something new is seen a moment later, and what is gone has no parts any more. */
   sort(eye: THREE.Vector3, sight: number) {
-    const x = (this.ex = eye.x), z = (this.ez = eye.z), l = this.act; l.length = 0; this.sight = sight; this.fresh = true;
-    for (const c of this.cells) { if (!c.on) continue; const d = (c.d = c.away(x, z)); if (d > c.reach * sight) continue; let o = c.owner, up = true; while (o) { if (!o.visible) { up = false; break; } o = o.parent; } if (up) l.push(c); } l.sort((a, b) => a.d - b.d);
+    const x = (this.ex = eye.x), z = (this.ez = eye.z), l = this.act; got.length = 0; many.fill(0); this.sight = sight; this.fresh = true; this.stale = false;
+    for (const c of this.cells) { if (!c.on) continue; const d = (c.d = c.away(x, z)); if (d > c.reach * sight) continue; let o = c.owner, up = true; while (o) { if (!o.visible) { up = false; break; } o = o.parent; } if (up) { got.push(c); many[Math.min(FAR, (d / 2) | 0)]++; } }
+    let s = 0; for (let i = 0; i <= FAR; i++) { const n = many[i]; many[i] = s; s += n; } l.length = s; if (kind.length < s) { kind = new Uint8Array(s * 2); box = new Float32Array(s * 12); }
+    // the processor of a phone is quick with numbers that lie side by side, and slow when it has to fetch each from another place
+    for (const c of got) { const i = many[Math.min(FAR, (c.d / 2) | 0)]++, o = i * 6; l[i] = c; kind[i] = (c.cast ? 1 : 0) + (c.mirror ? 2 : 0); box[o] = c.x0; box[o + 1] = c.y0; box[o + 2] = c.z0; box[o + 3] = c.x1; box[o + 4] = c.y1; box[o + 5] = c.z1; }
   },
   see(p: number, f: THREE.Frustum) {
     if (this.done[p] === this.now) return; this.done[p] = this.now; if (!this.fresh) this.sort(v3.set(this.ex, 0, this.ez), this.sight); for (const g of this.pages) g.n[p] = 0; for (let i = 0; i < 6; i++) { const q = f.planes[i]; vp.set(q.normal.x, q.normal.y, q.normal.z, q.constant).toArray(planes, i * 4); }
     const eye = p === 0 || p === 3, reach = p === 3 ? Math.min(800, beam.reach) : beam.reach; let rank = 0;
-    all: for (const c of this.act) {
-      if (eye) { if (c.d > reach) break; if (p === 3 && !c.mirror) continue; } else { if (!c.cast) continue; if (p === 1) { const r = (beam.y - c.y0) * T, d = c.away(beam.x, beam.z); if (r < 0 || d > r) continue; } }
-      for (let i = 0; i < 24; i += 4) { const a = planes[i], b = planes[i + 1], e = planes[i + 2]; if (a * (a > 0 ? c.x1 : c.x0) + b * (b > 0 ? c.y1 : c.y0) + e * (e > 0 ? c.z1 : c.z0) + planes[i + 3] < 0) continue all; }
-      if (eye && behind.box(c.x0, c.z0, c.x1, c.z1, c.y1)) continue; rank++;
-      for (const q of c.parts) if (eye ? p === 0 || q.mirror : q.cast) q.page.push(p, q, rank);
+    all: for (let j = 0, o = 0; j < this.act.length; j++, o += 6) {
+      const x0 = box[o], y0 = box[o + 1], z0 = box[o + 2], x1 = box[o + 3], y1 = box[o + 4], z1 = box[o + 5];
+      if (eye) { if (p === 3 && !(kind[j] & 2)) continue; } else { if (!(kind[j] & 1)) continue; if (p === 1) { const r = (beam.y - y0) * T, d = this.act[j].away(beam.x, beam.z); if (r < 0 || d > r) continue; } }
+      for (let i = 0; i < 24; i += 4) { const a = planes[i], b = planes[i + 1], e = planes[i + 2]; if (a * (a > 0 ? x1 : x0) + b * (b > 0 ? y1 : y0) + e * (e > 0 ? z1 : z0) + planes[i + 3] < 0) continue all; }
+      if (eye) { if (this.act[j].d > reach) { if (this.act[j].d > reach + 2) break; continue; } if (behind.box(x0, z0, x1, z1, y1)) continue; } rank++;
+      for (const q of this.act[j].parts) if (eye ? p === 0 || q.mirror : q.cast) q.page.push(p, q, rank);
     }
   },
 };

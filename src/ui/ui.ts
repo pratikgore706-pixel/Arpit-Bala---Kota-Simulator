@@ -15,10 +15,11 @@ export class UI {
   }
   /** Gaali is always beeped on screen unless the player turns that off. */
   clean(s: string) { return K(s).replace(/\{([^}]+)\}/g, (_, w: string) => (this.beep ? w[0] + '*'.repeat(Math.max(1, w.length - 2)) + (w.length > 1 ? w[w.length - 1] : '') : w)); }
-  meter(k: string, v: number) { const r = this.rows[k]; if (!r) return; r.forEach((b, i) => { b.style.transform = `scaleX(${Math.max(0, Math.min(1, v / 10 - i))})`; }); r[0].closest('.mrow')!.classList.toggle('low', v < 18); }
-  cash(n: number, clock: string) { const s = `<div>₹${Math.round(n).toLocaleString('en-IN')}</div><small>${clock}</small>`; if (this.$.cash.innerHTML !== s) this.$.cash.innerHTML = s; }
+  /** what is written there already: the browser lays the page out again even when the same words are put in once more */ private wrote: Record<string, string | number> = {}; private new(k: string, v: string | number) { if (this.wrote[k] === v) return false; this.wrote[k] = v; return true; }
+  meter(k: string, v: number) { v = Math.round(v * 20) / 20; const r = this.rows[k]; if (!r || !this.new(k, v)) return; r.forEach((b, i) => { b.style.transform = `scaleX(${Math.max(0, Math.min(1, v / 10 - i))})`; }); r[0].closest('.mrow')!.classList.toggle('low', v < 18); }
+  cash(n: number, clock: string) { const s = `<div>₹${Math.round(n).toLocaleString('en-IN')}</div><small>${clock}</small>`; if (this.new('cash', s)) this.$.cash.innerHTML = s; }
   todo(t: string, sub = '') { this.$.todo.innerHTML = t ? esc(this.clean(t)) + (sub ? `<span>${esc(K(sub))}</span>` : '') : ''; }
-  sub(s: string) { const e = this.$.todo.querySelector('span'); if (e) e.textContent = s; else if (this.$.todo.textContent) this.$.todo.append(Object.assign(document.createElement('span'), { textContent: s })); }
+  sub(s: string) { const e = this.$.todo.querySelector('span'); if (e) { if (e.textContent !== s) e.textContent = s; } else if (this.$.todo.textContent) this.$.todo.append(Object.assign(document.createElement('span'), { textContent: s })); }
   /** Speed on the road. `n` runs from 0 to 1 of what the vehicle can do here. */
   speed(v: number, n: number, name: string) { const e = this.$.speed; e.classList.toggle('on', v >= 0); if (v < 0) return; if (!e.firstChild) e.innerHTML = '<span></span><div class="b"><i></i></div><small></small>'; const t = String(Math.round(v * 3.6)); if (e.children[0].textContent !== t) e.children[0].textContent = t; (e.querySelector('i') as HTMLElement).style.transform = `scaleX(${Math.min(1, n)})`; if (e.children[2].textContent !== name) e.children[2].textContent = name; }
   private asked = ''; /** the words at the bottom work as a button for fingers */ onTap?: (k: string) => void;

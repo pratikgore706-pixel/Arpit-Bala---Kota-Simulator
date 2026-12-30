@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { stage } from './arena';
+import { agree } from './beam';
 import { chores } from './shared';
 import { atOnce, breathe, ease, through, type Steps } from './slices';
 import type { Engine } from './engine';
@@ -25,14 +26,14 @@ const nap = (ms = 0) => new Promise((q) => setTimeout(q, ms));
 export class Prep {
   private to = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType }); private eye = new THREE.PerspectiveCamera(); /** what has been asked for, true if it is needed near the start */ private asked = new Map<string, boolean>(); private kept = new Set<Program>(); private must = new Set<Program>(); private job: Generator<boolean | void> | null = null; /** the good shader of the windows, on its way */ private panes: Program[] | null = null; private since = 0; /** loading, the menu is open, or for pictures and tests: those want another quality at once */ mode: 'load' | 'play' | 'test' = 'load'; /** what to do when all that was asked for `again` is ready */ then: (() => void) | null = null;
   /** With few cores all of them work for the menu first. These wait for that. */ private held: (() => void)[] | null = (navigator.hardwareConcurrency || 4) < 7 ? [] : null;
-  constructor(private e: Engine) { this.eye.layers.set(ALONE); }
+  private rested = 0; constructor(private e: Engine) { this.eye.layers.set(ALONE); }
   /** The parts of the map that are far from every start. */
   private get away() { const { river, highway, horizon } = this.e.city; return [river, highway, horizon].filter((q) => !!q); }
   private get told() { return this.e.r.extensions.has('KHR_parallel_shader_compile'); }
   /** True while there is work that makes single frames longer. */
   get busy() { return !!this.job || !!this.then; }
   private make(l: THREE.Object3D[], must: boolean) {
-    const { r, scene, cam } = this.e, had = r.getRenderTarget(), all = r.info.programs as unknown as Program[];
+    agree(true); const { r, scene, cam } = this.e, had = r.getRenderTarget(), all = r.info.programs as unknown as Program[];
     // a shader goes with the last thing that uses it, and would have to be made again at the next street of its kind: so each is counted once more
     const note = (p: Program) => { if (!this.kept.has(p)) { this.kept.add(p); p.usedTimes++; } if (must) this.must.add(p); };
     r.setRenderTarget(this.to); r.compile(new Some(l, (o) => { for (const p of all) if (!this.kept.has(p)) note(p); note(known(r, (o as THREE.Mesh).material as THREE.Material).currentProgram!); }), cam, scene); r.setRenderTarget(had);
@@ -46,7 +47,7 @@ export class Prep {
     const look = (o: THREE.Object3D, must: boolean) => { this.list(o as THREE.Mesh, must ? near : far, must); for (const c of o.children) if (!away.has(c)) look(c, must); }; look(this.e.scene, true); for (const o of more) look(o, true); if (this.mode === 'play') for (const o of away) look(o, true); yield; for (let i = 0; i < near.length; i += 3) { this.make(near.slice(i, i + 3), true); yield; } void far;
   }
   /** The same for one of the parts that are far from every start. */
-  private *later(root: THREE.Object3D): Steps { const l: THREE.Object3D[] = [], look = (o: THREE.Object3D) => { this.list(o as THREE.Mesh, l, false); for (const c of o.children) look(c); }; look(root); yield; for (let i = 0; i < l.length; i += 2) { this.make(l.slice(i, i + 2), false); yield; } }
+  private *later(root: THREE.Object3D): Steps { const l: THREE.Object3D[] = [], look = (o: THREE.Object3D) => { this.list(o as THREE.Mesh, l, false); for (const c of o.children) look(c); }; look(root); for (const p of stage.pages) this.list(p.mesh, l, false); yield; for (let i = 0; i < l.length; i += 2) { this.make(l.slice(i, i + 2), false); yield; } }
   /** Asks for all of them anew, because something that every shader depends on is about to change. */
   again(then: () => void) { this.asked.clear(); this.must.clear(); this.panes = null; atOnce(this.asking()); this.then = then; this.since = performance.now(); }
   /** three.js chooses the shaders for shadows by the lamps it saw last. This makes it look at them again. */
@@ -66,7 +67,7 @@ export class Prep {
   /** The shader of the windows is by far the longest, because of all that stands in the rooms behind them. Until it is there they show the plainer rooms of weak computers. */
   windows(full: boolean) {
     const { city, r } = this.e, m = city.mats.win; if (!m) return; if (this.mode === 'test') { city.furnish(full); return; } if (!full) { this.panes = null; city.furnish(false); } if (!full || !m.defines?.LITE || this.panes) return;
-    this.wait(() => { if (!m.defines?.LITE || city.lite) return; const o = city.pane(); this.make([o], false); this.panes = [...known(r, o.material as THREE.Material).programs!.values()]; this.since = performance.now(); });
+    this.wait(() => { if (!m.defines?.LITE || city.lite) return; const o = city.pane(); this.rested = 0; this.make([o], false); this.panes = [...known(r, o.material as THREE.Material).programs!.values()]; this.since = performance.now(); });
   }
   /** Waits for the shaders of everything near the start and takes it to the graphics card, so that the first picture is no more work than any other. What comes after that is up to `step` and `swap`. */
   async near() {
@@ -79,7 +80,7 @@ export class Prep {
     // where a browser cannot say whether a shader is ready, it gets some time
     const ready = (l: Iterable<Program>) => [...l].every((p) => p.isReady()) && (this.told || performance.now() - this.since > 8000);
     if (this.then && ready(this.must)) { const f = this.then; this.then = null; this.must.clear(); f(); }
-    if (this.panes && ready(this.panes)) { this.panes = null; this.e.city.furnish(true); }
+    /* many drivers go on working on a shader for a while after they have called it ready */ if (this.panes && ready(this.panes)) { const now = performance.now(); if (!this.rested) this.rested = now; else if (now - this.rested > 1500) { this.panes = null; this.rested = 0; this.e.city.furnish(true); } }
   }
   /** After every picture: a little of the work that is left. True if it has to wait for a shader. */
   step(ms = this.e.city.urgent ? 12 : this.calm ? 8 : 3) {
@@ -101,7 +102,7 @@ export class Prep {
     scene.traverseVisible((o) => { if ((o as THREE.Light).isLight) o.layers.enable(ALONE); }); yield* this.bring(this.find(scene));
   }
   private *rest(): Generator<boolean | void> {
-    while (chores.length) { chores.shift()!(); yield; } yield* this.e.city.outskirts(); for (const a of this.away) { yield* this.later(a.g); yield* this.bring(this.find(a.g)); a.later = false; }
+    while (chores.length) { chores.shift()!(); yield; } const had = new Set(stage.pages.map((p) => p.a)); yield* this.e.city.outskirts(); for (const a of this.away) yield* this.later(a.g); /* the shared buffers that came with them */ yield* this.bring(stage.pages.filter((p) => !had.has(p.a)).map((p) => p.mesh)); for (const a of this.away) { yield* this.bring(this.find(a.g)); a.later = false; }
   }
   /** The shaders and pictures of these things one by one, then their shapes a few at a time. */
   private *bring(l: THREE.Mesh[]): Generator<boolean | void> {

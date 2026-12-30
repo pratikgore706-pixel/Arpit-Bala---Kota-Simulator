@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { crowd } from '../gfx/shared';
+import { own } from '../gfx/beam';
 import { Buf, rng } from './geo';
 import type { City } from './city';
 
@@ -14,7 +15,7 @@ function sward() {
 const inside = (p: number[], X: number, Z: number) => { let on = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if (p[i + 1] > Z !== p[j + 1] > Z && X < ((p[j] - p[i]) * (Z - p[i + 1])) / (p[j + 1] - p[i + 1]) + p[i]) on = !on; return on; };
 export class Lawn {
   mesh: THREE.InstancedMesh; private cells = new Map<string, Float32Array | null>(); private lx = 1e9; private lz = 1e9; private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private up = new THREE.Vector3(0, 1, 0);
-  constructor(private c: City, mat: THREE.Material) { this.mesh = new THREE.InstancedMesh(sward(), mat, MAX); this.mesh.count = 0; this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.layers.set(1); this.mesh.setColorAt(0, new THREE.Color(1, 1, 1)); }
+  constructor(private c: City, mat: THREE.Material) { this.mesh = new THREE.InstancedMesh(sward(), mat, MAX); this.mesh.count = 0; this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.layers.set(1); this.mesh.setColorAt(0, new THREE.Color(1, 1, 1)); own(this.mesh); }
   /** On a lawn and not on a path laid across it. */
   on(x: number, z: number) { const g = this.c.ground[`${Math.floor(x / this.c.T)},${Math.floor(z / this.c.T)}`]; if (!g) return false; const X = x * 10, Z = z * 10, hit = (l: number) => (g[l] ?? []).some((p) => inside(p[0], X, Z) && !p.slice(1).some((h) => inside(h, X, Z))); return hit(2) && !hit(0) && !hit(1) && !hit(3); }
   private cell(a: number, b: number) { const k = a + ',' + b; let l = this.cells.get(k); if (l === undefined) { const R = rng(a * 811 + b * 13 + 5), o: number[] = []; for (let i = 0; i < PER; i++) { const x = (a + R()) * S, z = (b + R()) * S, r = R(), s = 0.75 + R() * 0.8, v = R(); if (this.on(x, z)) o.push(x, this.c.height(x, z) - 0.012, z, r * 6.3, s, v); } l = o.length ? Float32Array.from(o) : null; if (this.cells.size > 900) this.cells.clear(); this.cells.set(k, l); } return l; }

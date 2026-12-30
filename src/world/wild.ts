@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Buf, rng } from './geo';
 import { crowd, patchAt } from '../gfx/shared';
+import { own } from '../gfx/beam';
 import type { City } from './city';
 
 /** Dry winter grass and scrub on open ground. The earth shader greens in patches; the plants here stand in those same patches. */
@@ -20,7 +21,7 @@ export class Wild {
   mesh: THREE.InstancedMesh; private cells = new Map<string, Float32Array | null>(); private lx = 1e9; private lz = 1e9;
   private fields: { x0: number; z0: number; x1: number; z1: number }[] = [];
   constructor(private c: City, mat: THREE.Material) {
-    this.mesh = new THREE.InstancedMesh(bunch(), mat, MAX); this.mesh.count = 0; this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.layers.set(1); this.mesh.setColorAt(0, new THREE.Color(1, 1, 1));
+    this.mesh = new THREE.InstancedMesh(bunch(), mat, MAX); this.mesh.count = 0; this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.layers.set(1); this.mesh.setColorAt(0, new THREE.Color(1, 1, 1)); own(this.mesh);
   }
   /** Fields that are farmed have no weeds; only their boxes are kept. */
   farmed(f: [number, number[]][]) { for (const [, p] of f) { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let i = 0; i < p.length; i += 2) { x0 = Math.min(x0, p[i] / 10); x1 = Math.max(x1, p[i] / 10); z0 = Math.min(z0, p[i + 1] / 10); z1 = Math.max(z1, p[i + 1] / 10); } this.fields.push({ x0, z0, x1, z1 }); } }

@@ -18,17 +18,29 @@ let on = false, ex = 0, ey = 0, ez = 0, v0 = 0, V = N; const dir = new THREE.Vec
 /** A house with solid walls round its whole footprint. */
 export type Solid = { pts: ArrayLike<number>; h: number; cx: number; cz: number };
 export function setWalls(l: Solid[]) {
-  const sq = new Map<number, number[]>(); walls.clear();
+  had = null; const sq = new Map<number, number[]>(); walls.clear();
   for (const b of l) { const k = at(Math.floor(b.cx / C), Math.floor(b.cz / C)), n = b.pts.length / 2; let o = sq.get(k); if (!o) sq.set(k, (o = []));
     // in pieces, because a wall only counts from its far end on
     for (let e = 0; e < n; e++) { const j = (e + 1) % n, x0 = b.pts[e * 2], z0 = b.pts[e * 2 + 1], x1 = b.pts[j * 2], z1 = b.pts[j * 2 + 1], m = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 9)); for (let q = 0; q < m; q++) o.push(x0 + ((x1 - x0) * q) / m, z0 + ((z1 - z0) * q) / m, x0 + ((x1 - x0) * (q + 1)) / m, z0 + ((z1 - z0) * (q + 1)) / m, b.h); } }
   for (const [k, o] of sq) walls.set(k, Float32Array.from(o));
 }
 
+/** The left and right edge of the picture. Up and down do not count: the wet road shows people whose heads are above it. */
+const edge = [new THREE.Plane(), new THREE.Plane()], M = new THREE.Matrix4(), fr = new THREE.Frustum(); let had: THREE.Matrix4 | null = null, hadP = new THREE.Matrix4();
+/** Whoever is out of the picture or behind a house needs no pose, no place in the world and no shadow. That is true for most people and vehicles most of the time. */
+export const aside = {
+  /** how long a shadow is for each metre of height */ shadow: 1,
+  /** Before anybody is asked for: where the camera is now. */
+  aim(cam: THREE.Camera) { cam.updateMatrixWorld(); fr.setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); edge[0].copy(fr.planes[0]); edge[1].copy(fr.planes[1]); },
+  /** Something `r` metres wide and `h` high that stands here, with the shadow it could throw into the picture. */
+  gone(x: number, y: number, z: number, r: number, h: number) { const R = r + h * this.shadow; for (const { normal: n, constant: c } of edge) if (n.x * x + n.y * (y + h / 2) + n.z * z + c < -R) return true; return behind.spot(x, z, R, y + h); },
+};
+
 export const behind = {
   /** for tests */ off: false,
   /** Works out the line of the roofs for this camera. Also right for the picture in a wet road, whose camera is below the ground. */
   look(cam: THREE.Camera) {
+    if (had && on && !this.off && same(had, cam.matrixWorld) && same(hadP, cam.projectionMatrix)) return; had = (had ?? new THREE.Matrix4()).copy(cam.matrixWorld); hadP.copy(cam.projectionMatrix);
     on = false; if (this.off || !walls.size) return; eye.setFromMatrixPosition(cam.matrixWorld); ex = eye.x; ey = eye.y; ez = eye.z; if (ex > 2600) return;
     // which directions the picture covers
     { let lo = 0, hi = 0, all = false; const f = dir.set(0, 0, -1).transformDirection(cam.matrixWorld), c = turn(f.x, f.z); if (Math.abs(f.y) > 0.8 || !(c === c)) all = true; for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { dir.set(x, y, 0.5).applyMatrix4(cam.projectionMatrixInverse).applyMatrix4(cam.matrixWorld).sub(eye); let d = turn(dir.x, dir.z) - c; if (d > N / 2) d -= N; else if (d < -N / 2) d += N; if (d < lo) lo = d; if (d > hi) hi = d; } if (all || !(hi - lo < N * 0.45)) { v0 = 0; V = N; } else { v0 = (Math.floor(c + lo) - 24 + N) & (N - 1); V = Math.min(N, Math.ceil(hi - lo) + 48); } }
@@ -59,4 +71,5 @@ export const behind = {
     if (!on) return false; x -= ex; z -= ez; const D = Math.sqrt(x * x + z * z), d = D - r; if (d < SHELL[0]) return false; let k = K - 1; while (SHELL[k] > d) k--; const h = top - ey, c = turn(x, z), w = (r / d) * N * 0.25; return below(k, Math.floor(c - w), Math.floor(c + w), h > 0 ? h / d : h / (D + r));
   },
 };
+const same = (a: THREE.Matrix4, b: THREE.Matrix4) => { for (let i = 0; i < 16; i++) if (Math.abs(a.elements[i] - b.elements[i]) > 1e-4) return false; return true; };
 function below(k: number, a: number, b: number, s: number) { const o = k * N; let any = false; for (let i = a; i <= b; i++) { const j = (i - v0 + 2 * N) & (N - 1); if (j >= V) continue; any = true; if (line[o + j] < s) return false; } return any; }

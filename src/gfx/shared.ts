@@ -19,7 +19,7 @@ export class Painted extends THREE.CanvasTexture { onUpdate = letGo; }
 export const chores: (() => void)[] = [];
 
 /** Shows the first `n` of a crowd, and sends no more than those to the graphics card. */
-export function crowd(m: THREE.InstancedMesh, n: number) { m.count = n; if (n) for (const a of [m.instanceMatrix, m.instanceColor]) if (a) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; } }
+export function crowd(m: THREE.InstancedMesh, n: number) { m.count = n; m.visible = n > 0; if (n) for (const a of [m.instanceMatrix, m.instanceColor]) if (a) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; } }
 
 /** Uniforms every lit material shares. */
 export const G = { /** counts the pictures of the game */ frame: 0, /** little memory: keep textures small */ small: false, /** the light is worked out the short way, see lean.ts */ lean: false,

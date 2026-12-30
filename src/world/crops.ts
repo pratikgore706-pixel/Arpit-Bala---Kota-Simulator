@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { Buf, rng } from './geo';
 import { crowd, Painted, lit, thin } from '../gfx/shared';
+import { own } from '../gfx/beam';
 import { key } from '../gfx/lean';
 import { type Steps } from '../gfx/slices';
+import { stage, type Cell } from '../gfx/arena';
 
 /**
  * Winter fields along the highway: young wheat, mustard in flower, ploughed earth and stubble. From afar a field is a leafy sheet at the height of the crop with a
@@ -37,7 +39,7 @@ function* above(t: number): Generator<void, THREE.Texture> {
 export class Crops {
   private f: Field[] = []; private hash = new Map<string, Field[]>(); private cells = new Map<string, Float32Array | null>(); private lx = 1e9; private lz = 1e9; private im: (THREE.InstancedMesh | null)[] = []; private open = { value: 0 }; private eye = { value: new THREE.Vector2() }; private far: { o: THREE.Object3D; x: number; z: number }[] = []; private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private up = new THREE.Vector3(0, 1, 0); readonly g = new THREE.Group();
   *raise(d: [number, number[]][], into: THREE.Object3D): Steps {
-    let count = 0; into.add(this.g); for (const [t, l] of d) { if (count++ % 8 === 0) yield; const p = l.map((v) => v / 10), v: THREE.Vector2[] = []; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let i = 0; i < p.length; i += 2) { v.push(new THREE.Vector2(p[i], p[i + 1])); x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); z0 = Math.min(z0, p[i + 1]); z1 = Math.max(z1, p[i + 1]); } const o: Field = { t, p, tri: THREE.ShapeUtils.triangulateShape(v, []), x0, z0, x1, z1 }; this.f.push(o); for (let a = Math.floor(x0 / T); a <= Math.floor(x1 / T); a++) for (let b = Math.floor(z0 / T); b <= Math.floor(z1 / T); b++) { const k = a + ',' + b, h = this.hash.get(k); if (h) h.push(o); else this.hash.set(k, [o]); } }
+    let count = 0; this.g.userData.apart = true; into.add(this.g); for (const [t, l] of d) { if (count++ % 8 === 0) yield; const p = l.map((v) => v / 10), v: THREE.Vector2[] = []; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let i = 0; i < p.length; i += 2) { v.push(new THREE.Vector2(p[i], p[i + 1])); x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); z0 = Math.min(z0, p[i + 1]); z1 = Math.max(z1, p[i + 1]); } const o: Field = { t, p, tri: THREE.ShapeUtils.triangulateShape(v, []), x0, z0, x1, z1 }; this.f.push(o); for (let a = Math.floor(x0 / T); a <= Math.floor(x1 / T); a++) for (let b = Math.floor(z0 / T); b <= Math.floor(z1 / T); b++) { const k = a + ',' + b, h = this.hash.get(k); if (h) h.push(o); else this.hash.set(k, [o]); } }
     yield; const plants = yield* rows(), row = lit(new THREE.MeshStandardMaterial({ map: plants, vertexColors: true, alphaTest: 0.42, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.8 }), { leaf: true });
     // the sheet steps aside round the eye, along a ragged line
     const from: THREE.Texture[] = []; for (const t of [0, 1, 2, 3]) { yield; from.push(yield* above(t)); }
@@ -46,7 +48,7 @@ export class Crops {
     const blocks = new Map<string, Buf[]>(); for (const o of this.f) { if (count++ % 8 === 0) yield; const k = Math.floor((o.x0 + o.x1) / 2 / 320) + ',' + Math.floor((o.z0 + o.z1) / 2 / 320); let B = blocks.get(k); if (!B) blocks.set(k, (B = [new Buf(), new Buf(), new Buf(), new Buf(), new Buf()])); const a = Math.atan2(o.p[3] - o.p[1], o.p[2] - o.p[0]), C = Math.cos(a) / 4, N = Math.sin(a) / 4, flat = (b: Buf, y: number) => { const s = b.verts; for (let i = 0; i < o.p.length; i += 2) { b.p.push(o.p[i], y, o.p[i + 1]); b.n.push(0, 1, 0); b.u.push(o.p[i] * C + o.p[i + 1] * N, -o.p[i] * N + o.p[i + 1] * C); b.c.push(1, 1, 1); } for (const t of o.tri) { const A = o.p, [i, j, l] = t, up = (A[j * 2] - A[i * 2]) * (A[l * 2 + 1] - A[i * 2 + 1]) - (A[j * 2 + 1] - A[i * 2 + 1]) * (A[l * 2] - A[i * 2]) < 0; b.i.push(s + i, s + (up ? j : l), s + (up ? l : j)); } };
       flat(B[o.t === 3 ? 3 : 2], 0.045); if (o.t < 2) { flat(B[o.t], TOP[o.t]); this.fringe(B[4], o); } }
     for (const [k, B] of blocks) { yield; const [a, b] = k.split(',').map(Number); [top[0], top[1], earth[0], earth[1], row].forEach((m, i) => { if (!B[i].verts) return; const o = new THREE.Mesh(B[i].geo(), m); o.receiveShadow = true; o.matrixAutoUpdate = false; if (i === 4) o.layers.set(1); this.g.add(o); this.far.push({ o, x: (a + 0.5) * 320, z: (b + 0.5) * 320 }); }); }
-    for (let t = 0; t < 4; t++) { if (!MAX[t]) { this.im.push(null); continue; } const b = new Buf(); this.strip(b, t); const o = new THREE.InstancedMesh(b.geo(), row, MAX[t]); o.count = 0; o.frustumCulled = false; o.receiveShadow = true; o.layers.set(1); o.setColorAt(0, new THREE.Color(1, 1, 1)); this.im.push(o); this.g.add(o); }
+    for (let t = 0; t < 4; t++) { if (!MAX[t]) { this.im.push(null); continue; } const b = new Buf(); this.strip(b, t); const o = new THREE.InstancedMesh(b.geo(), row, MAX[t]); o.count = 0; o.frustumCulled = false; o.receiveShadow = true; o.layers.set(1); o.setColorAt(0, new THREE.Color(1, 1, 1)); this.im.push(own(o)); this.g.add(o); }
   }
   /** Four metres of one row, a little uneven. */
   private strip(b: Buf, t: number) { const y0 = [0.25, 0.5, 0, 0.125][t] + 0.002, y1 = [0.5, 1, 0, 0.25][t] - 0.002, h = H[t]; for (let i = 0; i < 4; i++) { const u0 = i / 4, u1 = (i + 1) / 4, o = (u: number) => Math.sin(u * 6.2832) * 0.1, k = b.verts; for (const [u, y, v] of [[u0, 0, y0], [u1, 0, y0], [u1, h, y1], [u0, h, y1]]) { b.p.push(u * S - S / 2, y, o(u)); b.n.push(0, 1, 0); b.u.push(u, v); const c = y ? 1 : 0.42; b.c.push(c, c, c); } b.i.push(k, k + 1, k + 2, k, k + 2, k + 3); } }
@@ -61,7 +63,7 @@ export class Crops {
   }
   private reach(f: Field, m: number[], e: number[]) { let a = 0, b = 1; for (let i = 0; i < 6; i++) { const t = (a + b) / 2; if (inside(f.p, m[0] + (e[0] - m[0]) * t, m[1] + (e[1] - m[1]) * t)) a = t; else b = t; } return a; }
   update(x: number, z: number, radius: number, sight: number) {
-    this.g.visible = x < 2600; if (Math.hypot(x - this.lx, z - this.lz) < 2) return; this.lx = x; this.lz = z; for (const f of this.far) f.o.visible = Math.hypot(f.x - x, f.z - z) < sight + 230; const near = radius > 0 && (z < -1950 || z > 780); this.eye.value.set(x, z); this.open.value = near ? radius - 5 : -99;
+    this.g.visible = x < 2600; if (Math.hypot(x - this.lx, z - this.lz) < 2) return; this.lx = x; this.lz = z; for (const f of this.far) { const on = Math.hypot(f.x - x, f.z - z) < sight + 230, c = f.o.userData.cell as Cell | undefined; if (!c) f.o.visible = on; else if (c.on !== on) { c.on = on; stage.fresh = false; } } const near = radius > 0 && (z < -1950 || z > 780); this.eye.value.set(x, z); this.open.value = near ? radius - 5 : -99;
     const n = Math.ceil(radius / S), cx = Math.floor(x / S), cz = Math.floor(z / S), cnt = [0, 0, 0, 0], col = new THREE.Color(), p = new THREE.Vector3(), sc = new THREE.Vector3(); if (near) for (let a = -n; a <= n; a++) for (let b = -n; b <= n; b++) { if (Math.hypot((cx + a + 0.5) * S - x, (cz + b + 0.5) * S - z) > radius + 1) continue; const l = this.cell(cx + a, cz + b); if (!l) continue; for (let i = 0; i < l.length; i += 7) { const t = l[i], M = this.im[t]; if (!M || cnt[t] >= MAX[t]) continue; this.q.setFromAxisAngle(this.up, l[i + 3]); M.setMatrixAt(cnt[t], this.m.compose(p.set(l[i + 1], 0.03, l[i + 2]), this.q, sc.set(l[i + 4], l[i + 5], 1))); M.setColorAt(cnt[t]++, col.setScalar(l[i + 6])); } }
     this.im.forEach((M, t) => { if (M) crowd(M, cnt[t]); });
   }

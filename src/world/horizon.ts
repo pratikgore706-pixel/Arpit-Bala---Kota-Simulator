@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Buf, hex, rng } from './geo';
 import { G } from '../gfx/shared';
-import { fixed } from '../gfx/beam';
+import { fixed, own } from '../gfx/beam';
 import { type Steps } from '../gfx/slices';
 import type { City } from './city';
 import * as K from './kit';
@@ -30,7 +30,7 @@ function mast() {
 function power(c: City) {
   const g = new THREE.Group(), at: THREE.Matrix4[] = [], W: number[] = [], sag = (a: number[], b: number[]) => { const n = 14; for (let i = 0; i < n; i++) for (const t of [i / n, (i + 1) / n]) W.push(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - 7 * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t); };
   for (const l of LINES) l.forEach(([x, z], i) => { const p = l[Math.max(0, i - 1)], n = l[Math.min(l.length - 1, i + 1)], a = Math.atan2(n[0] - p[0], n[1] - p[1]); at.push(K.M4(x, 0, z, 0, a)); for (const u of [-3.1, 3.1]) for (const v of [-3.1, 3.1]) c.addCircle(x + u * Math.cos(a) + v * Math.sin(a), z - u * Math.sin(a) + v * Math.cos(a), 0.35); if (!i) return; const o = l[i - 1], b = Math.atan2(l[i][0] - l[Math.max(0, i - 2)][0], l[i][1] - l[Math.max(0, i - 2)][1]); for (const [y, r] of [[20.1, 6.6], [25.1, 5.6], [30.1, 4.8]]) for (const s of [-1, 1]) sag([o[0] + s * r * Math.cos(b), y, o[1] - s * r * Math.sin(b)], [x + s * r * Math.cos(a), y, z - s * r * Math.sin(a)]); sag([o[0], 36, o[1]], [x, 36, z]); });
-  const m = new THREE.InstancedMesh(mast(), c.mats.flat, at.length); at.forEach((q, i) => m.setMatrixAt(i, q)); m.castShadow = true; m.computeBoundingSphere(); m.frustumCulled = false; g.add(m);
+  const m = new THREE.InstancedMesh(mast(), c.mats.flat, at.length); at.forEach((q, i) => m.setMatrixAt(i, q)); m.castShadow = true; m.computeBoundingSphere(); m.frustumCulled = false; g.add(own(m));
   const w = new THREE.BufferGeometry(); w.setAttribute('position', new THREE.Float32BufferAttribute(W, 3)); const o = new THREE.LineSegments(w, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { fogCol: G.fogColor, fogDen: G.fogDensity }, vertexShader: 'varying float d; void main(){ vec4 p=viewMatrix*modelMatrix*vec4(position,1.); d=length(p.xyz); gl_Position=projectionMatrix*p; }', fragmentShader: `${HAZE} varying float d; void main(){ gl_FragColor=vec4(mix(vec3(.05,.055,.06),fogCol,1.-exp(-d*fogDen)),.75*smoothstep(520.,60.,d)); }` })); o.frustumCulled = false; g.add(o); return g;
 }
 /** Kota's thermal power station on the far bank, upstream of the barrage: boiler houses, turbine hall, coal heaps and tall chimneys with smoke. */
@@ -55,7 +55,7 @@ function* farms(c: City): Generator<void, THREE.Group> {
   for (const l of cells.values()) for (const [b, m] of [[l[0], c.mats.wall], [l[1], c.mats.brick], [l[2], c.mats.flat]] as const) if (b.verts) { const o = new THREE.Mesh(b.geo(), m); o.castShadow = o.receiveShadow = true; o.matrixAutoUpdate = false; g.add(o); } return g;
 }
 export class Horizon {
-  g = fixed(new THREE.Group()); /** not built or not on the graphics card yet, see `Prep` */ later = true; private h = hills(); private lines!: THREE.Group; private plant!: THREE.Group;
+  g = fixed(new THREE.Group()); /** not built or not on the graphics card yet, see `Prep` */ later = true; private h = hills(); get hills() { return this.h; } private lines!: THREE.Group; private plant!: THREE.Group;
   constructor(private c: City) { c.root.add(this.h); }
   /** Everything but the hills. */
   *raise(): Steps { const { c, g } = this; c.root.add(g); g.add((this.lines = power(c))); yield; g.add((this.plant = station(c))); yield; g.add(yield* farms(c)); }
