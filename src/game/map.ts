@@ -4,15 +4,26 @@ import { h } from '../ui/ui';
 import { act } from './keys';
 import { AREAS, PINS, ROADS, areaAt } from '../world/names';
 
-/** The corner map is put together from ready-made squares, so turning it costs next to nothing. */
-export const PIECE = 160; const pieces = new Map<string, HTMLCanvasElement>(), KIND = ['#5a5470', '#a0774f', '#1f8a51'];
-export function piece(c: City, a: number, b: number) {
-  const k = a + ',' + b, old = pieces.get(k); if (old) return old; if (pieces.size > 40) pieces.delete(pieces.keys().next().value!); const cv = document.createElement('canvas'), S = 384, T = c.T, X = a * PIECE, Z = b * PIECE, E = PIECE; cv.width = cv.height = S; const x = cv.getContext('2d')!; x.fillStyle = '#2d2a3c'; x.fillRect(0, 0, S, S); x.scale(S / E, S / E); x.translate(-X, -Z);
-  for (const [l, col] of [[2, '#3a7547'], [3, '#3a86ad']] as const) { x.fillStyle = col; for (let i = Math.floor(X / T); i <= (X + E) / T; i++) for (let j = Math.floor(Z / T); j <= (Z + E) / T; j++) for (const poly of c.ground[`${i},${j}`]?.[l] ?? []) { x.beginPath(); for (const r of poly) { x.moveTo(r[0] / 10, r[1] / 10); for (let q = 2; q < r.length; q += 2) x.lineTo(r[q] / 10, r[q + 1] / 10); x.closePath(); } x.fill('evenodd'); } }
-  if (Z < -1550 && Z > -2150) chambal(x, c, '#3a86ad', '#8d7152');
-  for (const o of c.blds) { if (o.cx + o.r < X || o.cx - o.r > X + E || o.cz + o.r < Z || o.cz - o.r > Z + E) continue; x.fillStyle = o.kind === 'coaching' ? KIND[2] : o.kind === 'hostel' || o.kind === 'hotel' ? KIND[1] : KIND[0]; x.beginPath(); x.moveTo(o.pts[0], o.pts[1]); for (let q = 2; q < o.pts.length; q += 2) x.lineTo(o.pts[q], o.pts[q + 1]); x.closePath(); x.fill(); }
-  x.lineCap = x.lineJoin = 'round'; for (const big of [false, true]) for (const r of c.roads) { if (r.cls > 8 || (r.bare && r.cls > 4) || r.cls <= 4 !== big) continue; const p = r.p; let hit = false; for (let q = 0; q < p.length - 2 && !hit; q += 2) hit = Math.max(p[q], p[q + 2]) > X - 9 && Math.min(p[q], p[q + 2]) < X + E + 9 && Math.max(p[q + 1], p[q + 3]) > Z - 9 && Math.min(p[q + 1], p[q + 3]) < Z + E + 9; if (!hit) continue; x.strokeStyle = r.cls <= 2 ? '#e9a13b' : big ? '#e3cc88' : '#d9d3e2'; x.lineWidth = r.w; x.beginPath(); x.moveTo(p[0], p[1]); for (let q = 2; q < p.length; q += 2) x.lineTo(p[q], p[q + 1]); x.stroke(); }
-  pieces.set(k, cv); return cv;
+/** The corner map is put together from ready-made squares, so turning it costs next to nothing. They are drawn before they are needed and in small steps, because a whole one takes a slow phone longer than a picture. */
+export const PIECE = 160; type Square = { a: number; b: number; cv: HTMLCanvasElement }; type Work = { a: number; b: number; it: Generator<void, HTMLCanvasElement> }; const squares = new Map<string, Square>(), KIND = ['#5a5470', '#a0774f', '#1f8a51']; let drawing: Work | null = null, idle = 0;
+/** A square of the corner map, if it is ready. */
+export const piece = (a: number, b: number) => squares.get(a + ',' + b)?.cv;
+/** Works on the closest square within `r` metres that is missing: one small step, or a few milliseconds if it would be in sight by now. */
+export function ahead(c: City, x: number, z: number, r: number) {
+  if (!drawing && idle++ % 8) return; const t = performance.now();
+  const far = (a: number, b: number) => Math.hypot(Math.max(0, a * PIECE - x, x - (a + 1) * PIECE), Math.max(0, b * PIECE - z, z - (b + 1) * PIECE));
+  do {
+    if (drawing) { const { a, b, it }: Work = drawing, q = it.next(); if (!q.done) continue; drawing = null; squares.set(a + ',' + b, { a, b, cv: q.value }); if (squares.size > 40) squares.delete([...squares].sort(([, p], [, q]) => far(q.a, q.b) - far(p.a, p.b))[0][0]); }
+    let best = r; idle = 1; for (let a = Math.floor((x - r) / PIECE); a <= Math.floor((x + r) / PIECE); a++) for (let b = Math.floor((z - r) / PIECE); b <= Math.floor((z + r) / PIECE); b++) { const d = far(a, b); if (d < best && !piece(a, b)) { best = d; drawing = { a, b, it: square(c, a, b) }; } }
+  } while (drawing && far(drawing.a, drawing.b) < 110 && performance.now() - t < 3);
+}
+function* square(c: City, a: number, b: number): Generator<void, HTMLCanvasElement> {
+  let n = 0; const cv = document.createElement('canvas'), S = 384, T = c.T, X = a * PIECE, Z = b * PIECE, E = PIECE; cv.width = cv.height = S; const x = cv.getContext('2d')!; x.fillStyle = '#2d2a3c'; x.fillRect(0, 0, S, S); x.scale(S / E, S / E); x.translate(-X, -Z);
+  for (const [l, col] of [[2, '#3a7547'], [3, '#3a86ad']] as const) { x.fillStyle = col; for (let i = Math.floor(X / T); i <= (X + E) / T; i++) for (let j = Math.floor(Z / T); j <= (Z + E) / T; j++) for (const poly of c.ground[`${i},${j}`]?.[l] ?? []) { x.beginPath(); for (const r of poly) { x.moveTo(r[0] / 10, r[1] / 10); for (let q = 2; q < r.length; q += 2) x.lineTo(r[q] / 10, r[q + 1] / 10); x.closePath(); } x.fill('evenodd'); if (++n % 6 === 0) yield; } }
+  if (Z < -1550 && Z > -2150) { yield; chambal(x, c, '#3a86ad', '#8d7152'); } yield;
+  for (const o of c.blds) { if (o.cx + o.r < X || o.cx - o.r > X + E || o.cz + o.r < Z || o.cz - o.r > Z + E) continue; x.fillStyle = o.kind === 'coaching' ? KIND[2] : o.kind === 'hostel' || o.kind === 'hotel' ? KIND[1] : KIND[0]; x.beginPath(); x.moveTo(o.pts[0], o.pts[1]); for (let q = 2; q < o.pts.length; q += 2) x.lineTo(o.pts[q], o.pts[q + 1]); x.closePath(); x.fill(); if (++n % 40 === 0) yield; } yield;
+  x.lineCap = x.lineJoin = 'round'; for (const big of [false, true]) for (const r of c.roads) { if (r.cls > 8 || (r.bare && r.cls > 4) || r.cls <= 4 !== big) continue; const p = r.p; let hit = false; for (let q = 0; q < p.length - 2 && !hit; q += 2) hit = Math.max(p[q], p[q + 2]) > X - 9 && Math.min(p[q], p[q + 2]) < X + E + 9 && Math.max(p[q + 1], p[q + 3]) > Z - 9 && Math.min(p[q + 1], p[q + 3]) < Z + E + 9; if (!hit) continue; x.strokeStyle = r.cls <= 2 ? '#e9a13b' : big ? '#e3cc88' : '#d9d3e2'; x.lineWidth = r.w; x.beginPath(); x.moveTo(p[0], p[1]); for (let q = 2; q < p.length; q += 2) x.lineTo(p[q], p[q + 1]); x.stroke(); if (++n % 20 === 0) yield; }
+  return cv;
 }
 /** The Chambal and the paved banks of the riverfront. */
 const chambal = (x: CanvasRenderingContext2D, c: City, water: string, stone: string) => { if (!c.river) return; x.fillStyle = water; x.beginPath(); c.river.outline().forEach(([a, b], i) => (i ? x.lineTo(a, b) : x.moveTo(a, b))); x.closePath(); x.fill(); x.fillStyle = stone; for (const s of c.river.sec) x.fillRect(s.a, s.side > 0 ? s.q - 14 : s.q - 60, s.b - s.a, 74); };

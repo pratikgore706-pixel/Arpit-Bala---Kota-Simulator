@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { hex, rng } from './geo';
 import { G } from '../gfx/shared';
+import type { Steps } from '../gfx/slices';
 import { BOX, boardMat, FB, FLEX, FO, FP, FH, LETTERS, NEON, PAINTED, paintMask, PANEL, SignBuf, WISH } from '../gfx/board';
 import { tex } from './atlas';
 import { areaAt } from './names';
@@ -28,17 +29,17 @@ export class NameBuf extends SignBuf {
   /** Corners of a board on the sheet. The height is only known at the end, so v counts rows downwards until `mesh`. */
   uv(s: number) { const i = s - BOARD, c = i % 2, r = i >> 1; return [c / 2 + 0.001, -(r + 0.992), (c + 1) / 2 - 0.001, -(r + 0.008)]; }
   look(u: number, v: number) { const o = this.boards[Math.min(this.boards.length - 1, (u > 0.5 ? 1 : 0) + 2 * Math.floor((1 - v) * this.rows))]; return { bg: o.st === WISH ? [1, 1, 1] : hex(o.bg), ink: o.st === WISH ? [0, 0, 0] : hex(o.ink), st: o.st, lit: o.st === NEON ? 1.2 : o.st === PAINTED ? 0.5 : o.st === LETTERS ? 1.1 : 0.95 }; }
-  /** All boards on one picture. `k` is 1 for its full size. */
-  private paint(k: number) {
+  /** All boards on one picture, two with each step, because the letters take a slow phone a while. `k` is 1 for its full size. */
+  private *paint(k: number): Generator<void, THREE.Texture> {
     const c = document.createElement('canvas'); if (G.small) k /= 2; c.width = 1024 * k; c.height = 128 * this.rows * k; const g = c.getContext('2d')!; g.scale(k, k);
-    this.boards.forEach((o, i) => { g.save(); g.translate((i % 2) * 512, (i >> 1) * 128); if (o.st === WISH) wishes(g, i + this.boards.length); else paintMask(g, 512, 128, o.a, o.b, o.st, o.a.length + i, o.ar ?? 4); g.restore(); });
+    for (const [i, o] of this.boards.entries()) { if (i && i % 2 === 0) yield; g.save(); g.translate((i % 2) * 512, (i >> 1) * 128); if (o.st === WISH) wishes(g, i + this.boards.length); else paintMask(g, 512, 128, o.a, o.b, o.st, o.a.length + i, o.ar ?? 4); g.restore(); }
     return tex(c, false);
   }
-  /** Far away no name can be read, and a picture of half the size looks the same. `userData.near` paints the one or the other. */
-  mesh(near: boolean) {
+  /** Far away no name can be read, and a picture of half the size looks the same. `userData.near` paints the one or the other. When it is given up half way, the old one stays. */
+  *mesh(near: boolean): Generator<void, THREE.Mesh> {
     const rows = (this.rows = Math.ceil(this.boards.length / 2)); for (let i = 1; i < this.u.length; i += 2) this.u[i] = 1 + this.u[i] / rows;
-    const m = boardMat(this.paint(near ? 1 : 0.5), 1024) as THREE.MeshStandardMaterial, o = new THREE.Mesh(this.geo(), m); let was = near;
-    o.userData.near = (on: boolean) => { if (on === was) return; was = on; m.map!.dispose(); m.map = this.paint(on ? 1 : 0.5); }; o.userData.free = () => { m.map!.dispose(); m.dispose(); }; return o;
+    const m = boardMat(yield* this.paint(near ? 1 : 0.5), 1024) as THREE.MeshStandardMaterial, o = new THREE.Mesh(this.geo(), m); let was = near, want = near; const paint = (k: number) => this.paint(k);
+    o.userData.near = function* (on: boolean): Steps { want = on; if (on === was) return; const t = yield* paint(on ? 1 : 0.5); if (want !== on) return; was = on; m.map!.dispose(); m.map = t; }; o.userData.free = () => { m.map!.dispose(); m.dispose(); }; return o;
   }
 }
 /** The wall where students write what they are praying for, in three pens. */

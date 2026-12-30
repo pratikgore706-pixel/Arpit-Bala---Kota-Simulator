@@ -232,6 +232,7 @@ export class City {
       const { ch, it, fine } = this.job; const had = this.chunks.has(ch.key); if (it.next().done) { this.job = null; changed ||= !had; n--; }
       /* what will be seen soonest gets the most time */ let d = away(ch, x, z); if (had) { d = 1e9; for (let i = 0; i < 4; i++) if ((fine >> i) & 1) d = Math.min(d, part(ch, i, x, z) - sharp); } if (performance.now() - t0 > (budget > 1 ? 7 : had ? (d < 2 ? 12 : d < 12 ? 6 : 3) : d < 24 ? 24 : d < 80 ? 9 : d < 140 ? 5 : 3)) break;
     }
+    if (this.later.length && (performance.now() - t0 < 2 || this.later.length > 4)) { const { c, it } = this.later[0]; if (this.chunks.get(c.key) !== c || it.next().done) this.later.shift(); }
     for (const [k, c] of this.chunks) { const d = Math.hypot(c.cx - x, c.cz - z); if (d > this.range + C * 1.6) { this.drop(c); this.onDrop?.(c); this.chunks.delete(k); changed = true; } else if (c.fine) {
         let any = false; for (let i = 0; i < 4; i++) { if (!((c.fine >> i) & 1)) continue; const d = part(c, i, x, z), q = c.small[i], on = d < sharp; if (d > sharp + AHEAD + 60) { this.blunt(c, i); continue; } any ||= on; if (q.on !== on) { q.on = on; stage.fresh = false; }
           /* how far the details themselves are, not their middle: a shop right in front of the player must never be without its counter */ if (on) { const d = q.away(x, z); q.mirror = d < 38; q.cast = d < cast; } }
@@ -252,7 +253,8 @@ export class City {
     for (const [k, l] of this.byChunk) { if (!l.includes(b)) continue; if (this.job?.k === k) { this.job.it.return(); if (!this.chunks.has(k)) this.drop(this.job.ch); this.job = null; } const c = this.chunks.get(k); if (!c) continue; this.drop(c); this.onDrop?.(c); this.chunks.delete(k); for (const _ of this.build(this.blank(k), true, c.fine)) void _; }
     this.reinstance(); this.far.loaded(this.chunks); }
   /** `blunt` takes away the small details of one corner of a block, `drop` all of the block. */
-  private blunt(c: Chunk, i: number) { const l = [c.small[i]]; c.fine &= ~(1 << i); if (!c.fine) { l.push(c.small[4]); c.names?.userData.near(false); } for (const q of l) { q.free(); q.on = false; } }
+  /** Blocks that were left behind, whose boards get a smaller picture when there is nothing else to do. */ private later: { c: Chunk; it: Steps }[] = [];
+  private blunt(c: Chunk, i: number) { const l = [c.small[i]]; c.fine &= ~(1 << i); if (!c.fine) { l.push(c.small[4]); if (c.names) this.later.push({ c, it: c.names.userData.near(false) }); } for (const q of l) { q.free(); q.on = false; } }
   private drop(c: Chunk) { this.root.remove(c.group); free(c.group); for (const q of [...c.big, ...c.small]) q.free(); c.circ.forEach((q: any) => q.off?.()); }
   private blank(k: string): Chunk { const [a, b] = k.split(',').map(Number), ch: Chunk = { key: k, group: fixed(new THREE.Group()), big: [0, 1, 2, 3].map(() => new Cell()), small: [0, 1, 2, 3, 4].map(() => new Cell()), fine: 0, lamps: [], cx: (a + 0.5) * C, cz: (b + 0.5) * C, circ: [], dyn: [], inst: [], thrown: 0 }; for (const q of [...ch.big, ...ch.small]) q.on = false; return ch; }
   /**
@@ -277,8 +279,8 @@ export class City {
     yield; // scrub on open ground
     if (coarse) { const Q = rng(a * 211 + b * 907 + 3); for (let i = 0; i < 30; i++) { const x = (a + Q()) * C, z = (b + Q()) * C, s = Q(), t = Q(), y = Q(); if (patchAt(x, z) < 0.53 || !this.wild.on(x, z) || this.collide(new THREE.Vector3(x, this.lift(x, z) + 0.3, z), 0.8)) continue; ch.inst.push({ k: 'bush', m: new THREE.Matrix4().compose(new THREE.Vector3(x, this.lift(x, z) - 0.04, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), y * 6.3), new THREE.Vector3(0.55 + s * 0.9, 0.45 + s * 0.75 + t * 0.3, 0.55 + s * 0.9)), c: t < 0.45 ? new THREE.Color(1.35, 1.12, 0.62) : new THREE.Color(0.95, 1.0, 0.8) }); } }
     yield* ship(false);
-    yield; if (coarse && big[0].name.verts) { const m = (ch.names = (big[0].name as NameBuf).mesh(!!fine)); m.userData.cast = false; m.receiveShadow = true; m.matrixAutoUpdate = false; m.renderOrder = 1; ch.group.add(boxed(handOver(m))); yield; }
-    if (fine) { if (!coarse && !ch.fine) { ch.names?.userData.near(true); yield; } ch.fine |= fine; } whole = true; if (!coarse) return; for (const q of ch.big) q.on = true; stage.fresh = false; this.root.add(ch.group); this.chunks.set(k, ch); this.onChunk?.(ch);
+    yield; if (coarse && big[0].name.verts) { const m = (ch.names = yield* (big[0].name as NameBuf).mesh(!!fine)); m.userData.cast = false; m.receiveShadow = true; m.matrixAutoUpdate = false; m.renderOrder = 1; ch.group.add(boxed(handOver(m))); yield; }
+    if (fine) { if (!coarse && !ch.fine && ch.names) { this.later = this.later.filter((q) => q.c !== ch); yield* ch.names.userData.near(true) as Steps; yield; } ch.fine |= fine; } whole = true; if (!coarse) return; for (const q of ch.big) q.on = true; stage.fresh = false; this.root.add(ch.group); this.chunks.set(k, ch); this.onChunk?.(ch);
     } finally { /* given up half way */ if (!whole) for (let i = 0; i < 5; i++) if (i < 4 ? (fine >> i) & 1 : !ch.fine) ch.small[i].free(); }
   }
   private aprons = new Map<string, { o: number[]; r: number[]; f: number[]; L: number; a: number; b: number }[]>(); private paved = new Set<number>();

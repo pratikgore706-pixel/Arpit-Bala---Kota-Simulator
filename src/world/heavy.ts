@@ -85,6 +85,6 @@ void wheel;
 const made = new Map<string, [THREE.BufferGeometry, THREE.BufferGeometry | null]>();
 /** Ready model; the shapes are shared between copies. */
 export function heavy(k: Heavy, v: number, prop: THREE.Material): THREE.Group {
-  const id = k + (v % 3); let g = made.get(id); if (!g) made.set(id, (g = k === 'truck' ? truck(...([['#c8501e', '#e08a1a', '#5a6a3c'], ['#1d5f9a', '#e9e4d6', '#8a6a35'], ['#2f7a3f', '#c92a20', '']] as const)[v % 3]) : k === 'bus' ? bus() : tractor(['#b3211a', '#245c93', '#b3211a'][v % 3], v % 3 !== 1)));
+  const id = k + (k === 'bus' ? '' : v % 3); let g = made.get(id); if (!g) made.set(id, (g = k === 'truck' ? truck(...([['#c8501e', '#e08a1a', '#5a6a3c'], ['#1d5f9a', '#e9e4d6', '#8a6a35'], ['#2f7a3f', '#c92a20', '']] as const)[v % 3]) : k === 'bus' ? bus() : tractor(['#b3211a', '#245c93', '#b3211a'][v % 3], v % 3 !== 1)));
   const o = new THREE.Group(), m = new THREE.Mesh(g[0], prop); m.castShadow = m.receiveShadow = true; o.add(m); if (g[1]) { const a = new THREE.Mesh(g[1], artMat()); a.receiveShadow = true; o.add(a); } return o;
 }
