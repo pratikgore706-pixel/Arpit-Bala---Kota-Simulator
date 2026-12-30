@@ -32,6 +32,8 @@ export class Prep {
   private get told() { return this.e.r.extensions.has('KHR_parallel_shader_compile'); }
   /** True while there is work that makes single frames longer. */
   get busy() { return !!this.job || !!this.then; }
+  /** The shaders of another quality are on their way. */
+  get turning() { return !!this.then; } /** milliseconds that `step` took since somebody set this to nought */ spent = 0;
   private make(l: THREE.Object3D[], must: boolean) {
     agree(true); const { r, scene, cam } = this.e, had = r.getRenderTarget(), all = r.info.programs as unknown as Program[];
     // a shader goes with the last thing that uses it, and would have to be made again at the next street of its kind: so each is counted once more
@@ -84,13 +86,14 @@ export class Prep {
   }
   /** After every picture: a little of the work that is left. True if it has to wait for a shader. */
   step(ms = this.e.city.urgent ? 12 : this.calm ? 8 : 3) {
-    try { for (const t = performance.now(); this.job && performance.now() - t < ms; ) { const q = this.job.next(); if (q.done) this.job = null; else if (q.value) return true; } }
+    const t = performance.now(); let hold = this.turning; /* whatever is built before the new quality is there would get the shaders of the old one */
+    try { while (this.job && !hold && performance.now() - t < ms) { const q = this.job.next(); if (q.done) this.job = null; else if (q.value) hold = true; } }
     catch (e) { /* then every thing goes over when it is first seen */ console.error(e); this.job = null; for (const a of this.away) a.later = false; }
-    return false;
+    this.spent += performance.now() - t; return hold;
   }
   /** Nothing happens on the screen but the title, so there is more time for the rest. */ calm = false;
   /** All that is left, in one go: for a jump to a far place behind a black screen. */
-  async finish() { for (const t = performance.now(); this.job && performance.now() - t < 30000; ) if (this.step(24)) await nap(8); else await breathe(); }
+  async finish() { for (const t = performance.now(); this.job && performance.now() - t < 30000; ) if (this.step(24)) { await nap(8); this.swap(); } else await breathe(); }
   /** The same with the windows, for pictures and tests. */
   async all() { await this.near(); await this.finish(); while (this.panes) { this.swap(); await nap(20); } this.mode = 'test'; }
 

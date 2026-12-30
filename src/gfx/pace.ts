@@ -3,6 +3,8 @@ import { G } from './shared';
 
 /** From the best look to the fastest one: quality step and share of the normal resolution. */
 const STEPS: [Quality, number][] = [['high', 1], ['high', 0.8], ['medium', 1], ['medium', 0.8], ['low', 1], ['low', 0.8], ['lite', 0.95], ['lite', 0.75], ['lite', 0.6], ['lite', 0.48]];
+/** What the processor has to do for a picture, compared to the best quality. Fewer pixels change nothing about it. */
+const WORK: Record<Quality, number> = { high: 1, medium: 1, low: 0.76, lite: 0.53 };
 /** Cheap phones and old laptops. They start with the lightest picture: to try a better one first would cost their owner half a minute at ten frames a second. */
 const WEAK = /mali-(4\d\d|t\d|g31|g5[127]|g7[12])|adreno \(tm\) ([345]\d\d|61\d)|powervr|\bimg\b|videocore|intel.* hd graphics|uhd graphics 6(0[05]|10)|radeon\(tm\) r[2-5] |vega 3\b/i;
 const SLOW = 23.5, SMOOTH = 17.6, /** 30 pictures a second, with a little room: what the lightest quality has to reach */ EVEN = 36, KEY = 'kota-pace', DAY = 864e5;
@@ -12,7 +14,7 @@ type Saved = { step: number; bad: number; at: number; gpu: string };
 export class Pace {
   step = 0; fps = 0; low = 0; cpu = 0; gpu = ''; soft = false; auto = true; capped = false; /** the player asked for 30 frames */ held = false; /** this computer manages 30 pictures a second but not 60, so it gets an even 30 instead of a jerky 40 */ steady = false; private flat = 0; /** the last step down only took pixels away: from where, and how it was there */ private trial: { step: number; ms: number; cpu: number } | null = null; /** that was in vain: how many more measurements until it is tried again, and how many the next time */ private stuck = 0; private pause = 80;
   /** would start on the lightest quality */ get lite() { return STEPS[this.step][0] === 'lite'; }
-  private bad = -1; private top = 0; private ms: number[] = []; private wait = 0; private good = 0; /** smooth seconds needed before a step that was too slow gets another chance */ private retry = 100; private second = false; private was: { step: number; ms: number }[] = []; private last: number[] = []; private box?: HTMLElement; private boxT = 0;
+  private bad = -1; private top = 0; private ms: number[] = []; private own: number[] = []; /** the rest of the map was still being built the last time */ private early = false; private wait = 0; private good = 0; /** smooth seconds needed before a step that was too slow gets another chance */ private retry = 100; private second = false; private was: { step: number; ms: number }[] = []; private last: number[] = []; private box?: HTMLElement; private boxT = 0;
   constructor(private e: Engine) {
     const gl = e.r.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); const raw = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)), part = raw.replace(/^ANGLE \((.*)\)$/, '$1').split(', ');
     this.gpu = (part[1] ?? part[0]).replace(/\(0x[0-9A-Fa-f]+\)/, '').replace(/ ?(Direct3D|OpenGL|D3D).*$/, '').trim(); this.soft = /swiftshader|basic render|llvmpipe|software/i.test(raw);
@@ -26,15 +28,16 @@ export class Pace {
   /** The player pressed Auto again: forget the past and measure from the top. */
   again() { this.bad = -1; this.step = this.soft ? 7 : this.top; this.capped = this.steady = false; this.stuck = 0; this.pause = 80; this.trial = null; this.was = []; this.clear(); }
   use(q: Quality | 'auto') { this.auto = q === 'auto'; const [a, b] = this.auto ? STEPS[this.step] : [q as Quality, 1]; if (this.e.want !== a || this.e.dprScale !== b || !this.e.sized) { const first = !this.e.sized; this.e.dprScale = b; this.e.setQuality(a); this.clear(); if (first) this.wait = 150; } }
-  private clear() { this.ms = []; this.good = 0; this.wait = 45; }
+  private clear() { this.ms = []; this.own = []; this.good = 0; this.wait = 45; }
   private go(step: number) { this.step = Math.max(this.top, Math.min(STEPS.length - 1, step)); this.use('auto'); try { localStorage.setItem(KEY, JSON.stringify({ step: this.step, bad: this.bad, at: Date.now(), gpu: this.gpu } satisfies Saved)); } catch { /* private window */ } }
-  /** Call once per shown frame with the real time since the last one, in milliseconds. Returns true when the picture changed. */
-  frame(ms: number, cpu: number) {
+  /** Call once per shown frame. `ms` is the real time since the last one, `rest` how much of it went into building the rest of the map, and `cpu` what the game itself took for this frame. Returns true when the picture changed. */
+  frame(ms: number, cpu: number, rest = 0, building = false) {
     if (ms > 1000) return false; this.cpu += (cpu - this.cpu) * 0.05; this.last.push(ms); if (this.last.length > 120) this.last.shift();
-    if (!this.auto || this.capped) return false; if (this.wait > 0) { this.wait -= ms > 120 ? 6 : ms > 33 ? 3 : 1; return false; } // the first frames after a change are always uneven
-    this.ms.push(ms); const sum = this.ms.reduce((a, b) => a + b, 0); if (this.ms.length < 8 || (this.ms.length < 60 && sum < 1500)) return false;
-    const s = [...this.ms].sort((a, b) => a - b), mid = s[s.length >> 1], mean = s.slice(0, Math.ceil(s.length * 0.92)).reduce((a, b) => a + b, 0) / Math.ceil(s.length * 0.92), t = Math.max(mid, mean); this.ms = [];
-    const q = STEPS[this.step][0], even = this.held || this.steady, limit = even || q === 'lite' ? EVEN : SLOW, /** the processor is what takes so long, so fewer pixels would change nothing */ busy = this.cpu > t * 0.8, was = this.trial;
+    if (this.early !== building) { this.early = building; if (!building) this.clear(); } if (!this.auto || this.capped) return false; if (this.wait > 0) { this.wait -= ms > 66 ? 6 : ms > 33 ? 3 : 1; return false; } // the first frames after a change are always uneven
+    this.ms.push(ms - rest); this.own.push(cpu); const sum = this.ms.reduce((a, b) => a + b, 0); if (this.ms.length < 8 || (this.ms.length < 60 && sum < (building ? 2500 : 1500))) return false;
+    const usual = (l: number[]) => { const s = l.sort((a, b) => a - b), n = Math.ceil(s.length * 0.92); return s.slice(0, n).reduce((a, b) => a + b, 0) / n; }, mean = usual(this.ms), mid = this.ms[this.ms.length >> 1], own = usual(this.own); this.ms = []; this.own = [];
+    const t = building ? mid : Math.max(mid, mean), q = STEPS[this.step][0], even = this.held || this.steady, limit = even || q === 'lite' ? EVEN : SLOW, /** the processor is what takes so long, so fewer pixels would change nothing */ busy = this.cpu > t * 0.8, was = this.trial;
+    if (building && (q === 'lite' || t < 60)) return false; // everything takes longer until all is built, so before that only a computer that is far too slow gets a lighter picture
     this.trial = null; if (this.stuck > 0) this.stuck--;
     if (was) {
       // fewer pixels have helped if a picture takes less time while the processor works as much as before. If its work has changed, the player is somewhere else now, and the two times say nothing about pixels
@@ -44,10 +47,13 @@ export class Pace {
     if (t > limit && this.step < STEPS.length - 1 && !(q === 'lite' && (this.stuck > 0 || busy))) {
       // a screen or battery saver that holds the game at 30 looks slow but gains nothing from a plainer picture
       this.was.push({ step: this.step, ms: t }); const f = this.was[0]; if (this.was.length > 4 && t > f.ms * 0.93 && Math.abs(t - 33.3) < 1.5) { this.capped = true; this.bad = -1; this.go(f.step); return true; }
-      let n = t > 90 ? 4 : t > 50 ? 3 : t > 33.9 ? 2 : 1; if (q === 'lite') { n = t > 60 ? 2 : 1; this.trial = { step: this.step, ms: t, cpu: this.cpu }; } else if (busy) while (STEPS[this.step + n][0] === q) n++;
+      let n = t > 90 ? 4 : t > 50 ? 3 : t > 33.9 ? 2 : 1; if (q === 'lite') { n = t > 60 ? 2 : 1; this.trial = { step: this.step, ms: t, cpu: this.cpu }; } else {
+        // if the processor is what takes so long, then down to the first quality that leaves it little enough to do. The browser needs some of it too
+        const slow = own > t * 0.6, need = own * (building ? 0.7 : 1.15), left = (i: number) => WORK[STEPS[i][0]] / WORK[q]; if (slow || need > limit) { let k = this.step + 1; while (STEPS[k][0] !== 'lite' && (left(k) === 1 || need * left(k) > limit)) k++; n = slow ? k - this.step : Math.max(n, k - this.step); }
+      }
       if (this.second) { this.second = false; this.retry *= 3; } this.bad = Math.max(this.bad, this.step); this.go(this.step + n); return true;
     }
-    if (t < SMOOTH) { if (++this.good > (this.step - 1 > this.bad ? 25 : this.retry) && this.step > this.top) { if (this.step - 1 <= this.bad) { this.bad = this.step - 2; this.second = true; } this.go(this.step - 1); return true; } } else this.good = 0;
+    if (t < SMOOTH) { if (++this.good > (this.step - 1 > this.bad ? 25 : this.retry) && this.step > this.top && /* the processor has time left for it */ (own * WORK[STEPS[this.step - 1][0]]) / WORK[q] < SMOOTH) { if (this.step - 1 <= this.bad) { this.bad = this.step - 2; this.second = true; } this.go(this.step - 1); return true; } } else this.good = 0;
     if (t < limit) this.was = []; return false;
   }
   /** The small frame rate line in the corner, made to be read from a screenshot. */
